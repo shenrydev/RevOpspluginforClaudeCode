@@ -1,0 +1,22 @@
+{
+  "name": "revops-plugin",
+  "version": "0.1.0",
+  "description": "A plugin for Claude Code with thirteen RevOps skills, one analyst agent and a read-only local MCP server for CRM exports. No dependencies, no hooks, no network code.",
+  "private": true,
+  "license": "MIT",
+  "author": "Sean Henry",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shenrydev/RevOpspluginforClaudeCode.git"
+  },
+  "homepage": "https://seankhenry.com/tools/revops-plugin",
+  "bugs": {
+    "url": "https://github.com/shenrydev/RevOpspluginforClaudeCode/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
