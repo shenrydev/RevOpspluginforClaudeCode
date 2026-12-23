@@ -1,0 +1,70 @@
+// Ported from the tests of GTM MCP Server 0.2.0. Only the paths differ.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const csv = require("../../server/lib/csv.js");
+
+test("parses quoted cells, doubled quotes and line breaks inside quotes", () => {
+  const parsed = csv.parse('Name,Note\r\n"Harbor, Inc.","said ""hi""\nthen left"\nPlain,x\n');
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.headers, ["Name", "Note"]);
+  assert.deepEqual(parsed.rows, [
+    ["Harbor, Inc.", 'said "hi"\nthen left'],
+    ["Plain", "x"],
+  ]);
+});
+
+test("reads the same rows with LF and CRLF line endings", () => {
+  const unix = csv.parse("a,b\n1,2\n3,4\n");
+  const windows = csv.parse("a,b\r\n1,2\r\n3,4\r\n");
+  assert.deepEqual(unix.rows, windows.rows);
+  assert.deepEqual(unix.headers, windows.headers);
+});
+
+test("detects comma, semicolon, tab and pipe", () => {
+  assert.equal(csv.parse("a;b\n1;2\n").delimiter, ";");
+  assert.equal(csv.parse("a\tb\n1\t2\n").delimiter, "\t");
+  assert.equal(csv.parse("a|b\n1|2\n").delimiter, "|");
+  assert.equal(csv.parse("a,b\n1,2\n").delimiter, ",");
+  assert.equal(csv.detectDelimiter('"a;b;c;d",x\n'), ",");
+});
+
+test("names empty and repeated headers, and pads short rows", () => {
+  const parsed = csv.parse("Name,,Name\nx\n1,2,3,4\n");
+  assert.deepEqual(parsed.headers, ["Name", "Column 2", "Name (2)"]);
+  assert.deepEqual(parsed.rows, [
+    ["x", "", ""],
+    ["1", "2", "3"],
+  ]);
+});
+
+test("drops a byte order mark and skips blank rows", () => {
+  const parsed = csv.parse("\ufeffa,b\n\n1,2\n , \n");
+  assert.deepEqual(parsed.headers, ["a", "b"]);
+  assert.equal(parsed.rows.length, 1);
+});
+
+test("refuses empty text, a header with no records, binary text and text that is not a string", () => {
+  assert.equal(csv.parse("").ok, false);
+  assert.equal(csv.parse("\n\n").ok, false);
+  assert.match(csv.parse("a,b\n").message, /header row but no records/);
+  assert.equal(csv.parse("a,b\n1,\u0000\n").ok, false);
+  assert.equal(csv.parse(null).ok, false);
+});
+
+test("says when a file has more rows than the limit", () => {
+  const within = csv.parse("a\n1\n2\n3\n", { maxRows: 3 });
+  assert.equal(within.truncated, false);
+  assert.equal(within.rows.length, 3);
+  const over = csv.parse("a\n1\n2\n3\n4\n", { maxRows: 3 });
+  assert.equal(over.truncated, true);
+});
+
+test("a header named like an object property is only ever a name", () => {
+  const parsed = csv.parse("__proto__,constructor,toString\n1,2,3\n");
+  assert.deepEqual(parsed.headers, ["__proto__", "constructor", "toString"]);
+  assert.equal({}.polluted, undefined);
+});
+
+test("this module makes no CSV text, because the server writes nothing", () => {
+  assert.deepEqual(Object.keys(csv).sort(), ["detectDelimiter", "parse"]);
+});
