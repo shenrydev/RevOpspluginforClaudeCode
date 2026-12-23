@@ -1,0 +1,258 @@
+// Guards the promises in SECURITY.md so a later change cannot quietly break them.
+// These tests read the repository as text. They run no part of the shipped code.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const h = require("./helpers.js");
+
+const all = h.filesUnder("");
+// Shipped code: what a skill, a tool or the agent can cause to run.
+const serverCode = all.filter((file) => /^server\/(bin|lib)\/.*\.js$/.test(file));
+const scriptCode = all.filter((file) => /^skills\/[^/]+\/scripts\/.*\.js$/.test(file));
+const shipped = serverCode.concat(scriptCode);
+const TEXT = /\.(js|json|md|yml|yaml|csv|txt)$|(^|\/)(LICENSE|\.gitignore|\.gitattributes)$/;
+
+// Source with its comments removed, for checks about what the code does.
+function codeOnly(text) {
+  return text.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+}
+
+test("there are no hooks of any kind", () => {
+  assert.deepEqual(all.filter((file) => /(^|\/)hooks(\/|\.json$)/i.test(file)), []);
+  assert.ok(!h.exists("hooks"));
+  const manifest = h.readJson(".claude-plugin/plugin.json");
+  const entry = h.readJson(".claude-plugin/marketplace.json").plugins[0];
+  [manifest, entry].forEach((object) => ["hooks", "monitors", "experimental", "lspServers", "channels", "commands", "outputStyles", "mcpServers", "dependencies", "settings"].forEach((key) => assert.equal(object[key], undefined, key)));
+  ["commands", "monitors", "output-styles", "themes", "bin", "settings.json", ".lsp.json", "CLAUDE.md"].forEach((name) => assert.ok(!h.exists(name), `${name} is not part of this plugin`));
+  // No file mentions a hook event as a setting.
+  all.filter((file) => /\.json$/.test(file)).forEach((file) => assert.doesNotMatch(h.read(file), /"(SessionStart|PreToolUse|PostToolUse|UserPromptSubmit|Stop|SubagentStop|Notification)"/, file));
+});
+
+test("there are no bundled packages, no lock file and no install script", () => {
+  assert.deepEqual(all.filter((file) => /(^|\/)node_modules(\/|$)/.test(file)), []);
+  assert.deepEqual(all.filter((file) => /(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|\.npmrc)$/.test(file)), []);
+  const packages = all.filter((file) => /(^|\/)package\.json$/.test(file));
+  assert.deepEqual(packages, ["package.json", "server/package.json"]);
+  packages.forEach((file) => {
+    const pkg = h.readJson(file);
+    ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies"].forEach((key) => assert.equal(pkg[key], undefined, `${file} ${key}`));
+    assert.deepEqual(pkg.scripts, { test: "node --test" }, file);
+  });
+});
+
+test("the only files are plain text of a few known kinds", () => {
+  all.forEach((file) => {
+    assert.match(file, TEXT, `${file} is not an expected kind of file`);
+    assert.doesNotMatch(file, /\.(mjs|cjs|ts|sh|bash|zsh|ps1|bat|cmd|exe|dll|so|dylib|bin|wasm|node|jar|py|rb|pl|zip|gz|tgz|mcpb|png|jpg)$/i, file);
+    const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));
+    assert.ok(!bytes.includes(0), `${file} is binary`);
+    assert.ok(bytes.length < 100 * 1024, `${file} is ${bytes.length} bytes`);
+  });
+  // The only JavaScript outside the tests is the server and the skill scripts.
+  assert.deepEqual(all.filter((file) => file.endsWith(".js") && !file.startsWith("test/")).sort(), shipped.slice().sort());
+  assert.equal(serverCode.length, 17);
+  assert.equal(scriptCode.length, 24);
+});
+
+test("no file hides a long encoded string or code built from text", () => {
+  all.forEach((file) => {
+    const text = h.read(file);
+    assert.doesNotMatch(text, /[A-Za-z0-9+\/]{200,}={0,2}/, `${file} holds a long encoded string`);
+    assert.doesNotMatch(text, /\\x[0-9a-f]{2}(\\x[0-9a-f]{2}){20,}|(\\u[0-9a-f]{4}){20,}/i, `${file} holds a long escaped string`);
+    if (file.endsWith(".js")) text.split("\n").forEach((line, index) => assert.ok(line.length < 2000, `${file} line ${index + 1} is ${line.length} characters, which reads as minified`));
+    if (!file.startsWith("test/")) assert.doesNotMatch(text, /runInThisContext|runInNewContext|node:vm|node:zlib|new Function|\beval\(|atob\(|fromCharCode\([^)]*,[^)]*,[^)]*,/, file);
+  });
+  // The one file of hashes holds 64 hex characters for each entry and nothing longer.
+  Object.values(h.readJson("upstream.json").files).forEach((hash) => assert.match(hash, /^[0-9a-f]{64}$/));
+});
+
+test("the shipped code cannot reach the network, run programs, or run text as code", () => {
+  const banned = [
+    /\bfetch\s*\(/,
+    /XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\./,
+    /node:(http|https|http2|net|tls|dgram|dns|child_process|worker_threads|vm|cluster|inspector|repl|module|os|zlib|crypto|readline|url|v8|wasi)/,
+    /["'](http|https|http2|net|tls|dgram|dns|child_process|worker_threads|vm|cluster|inspector|repl|module)["']/,
+    /\beval\s*\(/,
+    /new\s+Function\b|\bFunction\s*\(/,
+    /setTimeout\s*\(\s*["'`]|setInterval\s*\(\s*["'`]/,
+    /process\.env/,
+    /process\.binding|process\.dlopen|process\.kill|process\.chdir/,
+    /\bnew\s+URL\b|\bURL\s*\(/,
+    /\bexec(Sync|File|FileSync)?\s*\(\s*["'`]|\bspawn(Sync)?\s*\(|\bfork\s*\(/,
+    /WebAssembly|\bimport\s*\(|createRequire|process\.mainModule|module\.constructor/,
+  ];
+  assert.equal(shipped.length, 41);
+  shipped.forEach((file) => {
+    const code = codeOnly(h.read(file));
+    banned.forEach((pattern) => assert.doesNotMatch(code, pattern, `${file} matches ${pattern}`));
+  });
+});
+
+test("the shipped code loads only the file system, the path module and its own files", () => {
+  shipped.forEach((file) => {
+    const code = codeOnly(h.read(file));
+    const loaded = Array.from(code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (found) => found[1]);
+    assert.doesNotMatch(code, /require\(\s*[^"'\s]/, `${file} loads a module by a computed name`);
+    loaded.forEach((name) => {
+      if (name.startsWith("node:")) {
+        assert.ok(["node:fs", "node:path"].includes(name), `${file} loads ${name}`);
+        assert.ok(file === "server/lib/files.js" || path.posix.basename(file) === "common.js", `${file} loads ${name}`);
+        return;
+      }
+      assert.match(name, /^\.\.?\/[a-z./-]+\.(js|json)$/, `${file} loads ${name}`);
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), name));
+      // A skill script loads from its own folder. The server loads from server/.
+      const home = file.startsWith("server/") ? "server/" : path.posix.dirname(file) + "/";
+      assert.ok(target.startsWith(home), `${file} loads ${name} from outside ${home}`);
+      assert.ok(h.exists(target), `${file} loads ${name}, which is missing`);
+    });
+  });
+});
+
+test("the server only reads: its file system calls are five read calls in one file", () => {
+  const READS = ["lstatSync", "readFileSync", "readdirSync", "realpathSync", "statSync"];
+  const writes = [/\b(write|append)File(Sync)?\b/, /\bcreateWriteStream\b/, /\b(mkdir|mkdtemp|rmdir|rm|unlink|rename|copyFile|cp|truncate|chmod|chown|utimes|symlink|link|open)(Sync)?\s*\(/, /flag\s*:\s*["'](w|a|r\+)/];
+  serverCode.forEach((file) => {
+    const code = codeOnly(h.read(file));
+    const calls = Array.from(new Set(Array.from(code.matchAll(/\bfs\s*\.\s*([A-Za-z_$][\w$]*)/g), (found) => found[1]))).sort();
+    if (file === "server/lib/files.js") assert.deepEqual(calls, READS);
+    else assert.deepEqual(calls, [], `${file} touches the file system`);
+    assert.doesNotMatch(code, /\bfs\s*\[|fs\.promises|node:fs\/promises/, file);
+    writes.forEach((pattern) => assert.doesNotMatch(code, pattern, `${file} matches ${pattern}`));
+  });
+});
+
+test("in the skill scripts only common.js touches the file system", () => {
+  scriptCode.forEach((file) => {
+    const calls = h.read(file).match(/\bfs\.\w+/g) || [];
+    if (path.posix.basename(file) !== "common.js") assert.deepEqual(calls, [], `${file} touches the file system`);
+  });
+});
+
+test("the MCP entry runs only the bundled server, on the folder from the setting", () => {
+  const mcp = h.readJson(".mcp.json");
+  assert.deepEqual(mcp, {
+    mcpServers: {
+      gtm: {
+        command: "node",
+        args: ["${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js", "--root", "${user_config.exports_folder}"],
+      },
+    },
+  });
+  assert.ok(h.exists("server/bin/gtm-mcp.js"));
+  assert.ok(Object.hasOwn(h.readJson(".claude-plugin/plugin.json").userConfig, "exports_folder"));
+  assert.deepEqual(all.filter((file) => /(^|\/)\.mcp\.json$|\.mcpb$/.test(file)), [".mcp.json"]);
+  assert.match(h.read("server/bin/gtm-mcp.js"), /^#!\/usr\/bin\/env node\n/);
+});
+
+test("every copied file matches the recorded SHA-256, and nothing copied is unlisted", () => {
+  const upstream = h.readJson("upstream.json");
+  ["server", "skills"].forEach((key) => {
+    assert.match(upstream.sources[key].commit, /^[0-9a-f]{40}$/);
+    assert.match(upstream.sources[key].version, /^\d+\.\d+\.\d+$/);
+    assert.match(upstream.sources[key].repository, /^https:\/\/github\.com\/shenrydev\/[a-z-]+$/);
+  });
+  const copied = all.filter((file) => /^server\//.test(file) || /^sample\//.test(file) || /^skills\/[^/]+\/(scripts|sample)\//.test(file));
+  assert.deepEqual(Object.keys(upstream.files), copied, "the list and the folders hold the same files");
+  assert.equal(copied.length, 77);
+  copied.forEach((file) => {
+    const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));
+    assert.ok(!bytes.includes(13), `${file} has a carriage return, so its hash would differ between systems`);
+    assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"), upstream.files[file], `${file} is not the recorded copy`);
+  });
+});
+
+test("the shared helpers are the same in every skill, and the sample folder holds the recorded copies", () => {
+  const files = h.readJson("upstream.json").files;
+  ["csv.js", "common.js"].forEach((name) => {
+    const hashes = new Set(Object.keys(h.SCRIPTS).map((skill) => files[`skills/${skill}/scripts/${name}`]));
+    assert.equal(hashes.size, 1, name);
+  });
+  fs.readdirSync(path.join(h.root, "server", "sample")).forEach((name) => assert.equal(files[`sample/${name}`], files[`server/sample/${name}`], name));
+  assert.equal(files["sample/territory-accounts.csv"], files["skills/territory-balance/sample/accounts.csv"]);
+  assert.equal(files["sample/closed-deals.csv"], files["skills/win-loss-summary/sample/opportunities.csv"]);
+  assert.equal(files["server/sample/crm-accounts.csv"], files["skills/crm-dedupe/sample/accounts.csv"]);
+});
+
+test("the sample data is made up: .example domains and 555-01 phone numbers", () => {
+  const samples = all.filter((file) => /(^|\/)sample\//.test(file));
+  assert.equal(samples.length, 34);
+  samples.forEach((file) => {
+    const text = h.read(file);
+    (text.match(/@[a-z0-9.-]+/gi) || []).forEach((host) => assert.match(host, /\.example$/i, `${file}: ${host}`));
+    (text.match(/\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/g) || []).forEach((phone) => assert.match(phone.replace(/\D/g, ""), /^55501\d{5}$/, `${file}: ${phone}`));
+    assert.doesNotMatch(text, /\.(com|net|org|io|co|ai)\b/i, file);
+  });
+});
+
+test("no file contains an em dash or an en dash", () => {
+  assert.ok(all.length >= 100);
+  const dashes = new RegExp("[" + String.fromCharCode(0x2013, 0x2014, 0x2015) + "]");
+  const entities = new RegExp(["&" + "mdash;", "&" + "ndash;", "&#" + "8212;", "&#" + "8211;", "&#x" + "2014;", "&#x" + "2013;"].join("|"), "i");
+  all.forEach((file) => {
+    const text = h.read(file);
+    assert.doesNotMatch(text, dashes, file);
+    assert.doesNotMatch(text, entities, file);
+  });
+});
+
+test("the documents carry no sales language, no markup and only the links they should", () => {
+  const docs = ["README.md", "SECURITY.md", "CHANGELOG.md", "agents/revops-analyst.md"].concat(h.SKILLS.map((name) => `skills/${name}/SKILL.md`));
+  docs.forEach((file) => {
+    const text = h.read(file);
+    // Built from pieces so this file does not match itself.
+    assert.doesNotMatch(text, new RegExp(["hire" + " me", "book a" + " call", "schedule a" + " demo", "pricing" + " plan", "free" + " trial", "contact" + " sales", "spon" + "sor", "don" + "ate"].join("|"), "i"), file);
+    assert.doesNotMatch(text, /<script|<img|<iframe|<a /i, file);
+  });
+  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli)$|seankhenry\.com\/tools\/revops-plugin$)/;
+  ["README.md", "SECURITY.md", "CHANGELOG.md"].forEach((file) => (h.read(file).match(/https?:\/\/[^\s)>\]`]+/g) || []).forEach((link) => assert.match(link, allowed, `${file}: ${link}`)));
+});
+
+test("the security document makes each promise the tests hold, and names how to report a problem", () => {
+  const text = h.read("SECURITY.md");
+  ["No hooks", "No `node_modules`", "No install or setup script", "No network code", "Nothing downloaded at run time", "One source", "How to check this yourself", "What is not covered", "upstream.json", "Report a vulnerability"].forEach((phrase) => assert.ok(text.includes(phrase), phrase));
+  assert.match(text, /The only official copy is `github\.com\/shenrydev\/RevOpspluginforClaudeCode`/);
+  assert.match(text, /Open a private report at https:\/\/github\.com\/shenrydev\/RevOpspluginforClaudeCode /);
+  // The limits written in the documents are the limits in the code.
+  const files = h.read("server/lib/files.js");
+  assert.match(files, /MAX_FILE_BYTES = 50 \* 1024 \* 1024/);
+  assert.match(files, /MAX_ROWS = 500000/);
+  assert.match(files, /MAX_RUBRIC_BYTES = 64 \* 1024/);
+  [text, h.read("README.md")].forEach((doc) => {
+    assert.match(doc, /50 MB/);
+    assert.match(doc, /500,000 rows/);
+    assert.match(doc, /64 KB/);
+  });
+});
+
+test("the test workflow is read only, pinned to a commit, and runs three systems on two Node versions", () => {
+  const workflow = h.read(".github/workflows/test.yml");
+  assert.deepEqual(h.filesUnder(".github"), [".github/dependabot.yml", ".github/workflows/test.yml"]);
+  assert.match(workflow, /permissions:\s*\n\s*contents: read/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.match(workflow, /os: \[ubuntu-latest, macos-latest, windows-latest\]/);
+  assert.match(workflow, /node-version: \[20, 22\]/);
+  assert.doesNotMatch(workflow, /secrets\.|pull_request_target|npm (install|ci|publish)|write/);
+  const uses = workflow.match(/uses: \S+/g) || [];
+  assert.equal(uses.length, 2);
+  uses.forEach((line) => assert.match(line, /@[0-9a-f]{40}$/, line));
+  assert.deepEqual(workflow.match(/^\s+- run: .*$/gm).map((line) => line.trim()), ["- run: node --test"]);
+  assert.match(h.read(".github/dependabot.yml"), /package-ecosystem: github-actions/);
+});
+
+test("line endings are fixed, the ignore list is short, and the license names its holder and year", () => {
+  assert.match(h.read(".gitattributes"), /^\* text=auto eol=lf$/m);
+  assert.deepEqual(h.read(".gitignore").split(/\r?\n/).filter(Boolean), ["node_modules/", "*.log"]);
+  assert.match(h.read("LICENSE"), /^MIT License\s+Copyright \(c\) 2026 Sean Henry/);
+  assert.equal(h.read("LICENSE").replace(/\r\n/g, "\n"), h.read("server/LICENSE").replace(/\r\n/g, "\n"));
+});
+
+test("no secrets or private paths are in the repository", () => {
+  all.filter((file) => file !== "test/security.test.js").forEach((file) => {
+    const text = h.read(file);
+    assert.doesNotMatch(text, /BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-/, file);
+    assert.doesNotMatch(text, /\/home\/[a-z]+\/|\/Users\/[A-Za-z]+\/|C:\\Users\\/, file);
+  });
+});
