@@ -1,0 +1,26 @@
+Account ID,Account Name,Owner,Territory,Industry,Employees,Pipeline
+A-8001,Copperleaf Freight,Juniper Vale,West,Logistics,220,48000
+A-8002,Tidewater Looms,Juniper Vale,West,Manufacturing,85,32000
+A-8003,Bluefin Cabinetry,Juniper Vale,West,Manufacturing,40,26000
+A-8004,Saltmarsh Veterinary Group,Juniper Vale,West,Healthcare,130,12000
+A-8005,Larkspur Print Works,Juniper Vale,West,Printing,65,27500
+A-8006,Embergate Kitchens,Juniper Vale,West,Food service,310,54000
+A-8007,Quillfeather Schools,Juniper Vale,West,Education,1200,
+A-8008,Fernhollow Outfitters,Juniper Vale,Central,Retail,95,18000
+A-8009,Mossgiel Hardware,Juniper Vale,Central,Retail,45,9500
+A-8010,Thimbleberry Cafe Group,Otto Fenwick,Central,Food service,160,9000
+A-8011,Hollowbrook Dairy,Otto Fenwick,Central,Agriculture,75,40000
+A-8012,Kettlecreek Brewing,Otto Fenwick,Central,Food service,55,23000
+A-8013,Marrowfield Joinery,Otto Fenwick,Central,Construction,140,16000
+A-8014,Pennywhistle Toys,Otto Fenwick,Central,Retail,30,
+A-8015,Ravenscar Marine,Marisol Quince,East,Logistics,480,61000
+A-8016,Sundial Optics,Marisol Quince,East,Manufacturing,2600,88000
+A-8017,Wrenfield Bakeries,Marisol Quince,East,Food service,90,7500
+A-8018,Yarrowdale Clinics,Marisol Quince,East,Healthcare,350,31000
+A-8019,Alderbank Surveyors,Marisol Quince,East,Construction,25,4000
+A-8020,Brackenridge Movers,Bram Thistle,North,Logistics,110,14000
+A-8021,Cinderford Glass,Bram Thistle,North,Manufacturing,unknown,22000
+A-8022,Dovecote Stationery,Bram Thistle,North,Retail,20,3000
+A-8023,Elmhurst Fencing,Pip Larkin,South,Construction,35,6500
+A-8024,Foxglove Florists,,South,Retail,12,2500
+A-8025,Gorsefield Farms,,North,Agriculture,60,11000

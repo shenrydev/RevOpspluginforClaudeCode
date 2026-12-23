@@ -1,0 +1,17 @@
+Account ID,Account Name,Industry,Employees,Country,Website,Uses Field Crews,Notes
+A-7001,Copperleaf Freight,Logistics,220,United States,copperleaf.example,Yes,Runs three regional depots
+A-7002,Tidewater Looms,Manufacturing,85,United States,tidewaterlooms.example,No,
+A-7003,Bluefin Cabinetry,Manufacturing,40,Canada,bluefincabinetry.example,Yes,Asked about route planning
+A-7004,Saltmarsh Veterinary Group,Healthcare,130,United States,,Yes,Mobile clinics
+A-7005,Larkspur Print Works,Manufacturing,18,United States,larkspurprint.example,No,
+A-7006,Quillfeather Schools,Education,640,United States,quillfeather.example,No,
+A-7007,Embergate Kitchens,Construction,95,United States,embergate.example,Yes,Installs in homes. Route planning is done on paper
+A-7008,Pennywhistle Toys,Retail,12,United Kingdom,pennywhistle.example,No,
+A-7009,Hollowbrook Dairy Co-op,Agriculture,310,United States,hollowbrook.example,Yes,Daily delivery runs
+A-7010,Fernhollow Outfitters,Retail,55,Canada,fernhollow.example,No,
+A-7011,Windlass Marine Parts,Logistics,1200,United States,windlass.example,Yes,
+A-7012,Thimbleberry Cafe Group,Hospitality,75,United States,,No,
+A-7013,Garnet Row Dental,Healthcare,28,United States,garnetrow.example,No,
+A-7014,Mossgiel Hardware,Retail,160,United Kingdom,mossgiel.example,Yes,Home delivery and route planning team
+A-7015,Driftwood Hostels,Hospitality,about 40,Australia,driftwood.example,No,
+A-7016,Marrowfield Joinery,Construction,62,United States,marrowfield.example,Yes,
