@@ -1,0 +1,209 @@
+// The bundled scripts and the bundled server really run on the sample folder,
+// and give the numbers the README promises.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const h = require("./helpers.js");
+
+const tools = require("../server/lib/tools.js");
+const { openRoot } = require("../server/lib/files.js");
+
+const sampleDir = path.join(h.root, "sample");
+const sample = (name) => path.join(sampleDir, name);
+const readme = h.read("README.md");
+const TODAY = "2026-12-15";
+
+function call(name, args) {
+  const logged = [];
+  const outcome = tools.call(tools.find(name), openRoot(sampleDir), args, (line) => logged.push(line));
+  assert.notEqual(outcome.isError, true, outcome.text);
+  assert.deepEqual(logged, []);
+  return outcome.text;
+}
+
+// Runs something with the clock moved a year on, to show the answer does not depend on the day.
+function onAnotherDay(work) {
+  const RealDate = Date;
+  const shift = 365 * 24 * 60 * 60 * 1000;
+  global.Date = class extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(RealDate.now() + shift);
+      else super(...args);
+    }
+    static now() {
+      return RealDate.now() + shift;
+    }
+  };
+  try {
+    return work();
+  } finally {
+    global.Date = RealDate;
+  }
+}
+
+test("the eight skill scripts give stable numbers on the sample folder", () => {
+  const runs = {
+    "pipeline-hygiene": [[sample("opportunities.csv"), "--today", TODAY], [/Deals: 18 \(15 open, 3 closed\)/, /Open deals with a problem: 8 of 15 \(53\.3%\)/, /Amount on those deals: 142,500 of 317,750\.5 open/]],
+    "forecast-check": [[sample("forecast.csv"), "--today", TODAY, "--period-end", "2026-12-31"], [/Deals: 22 \(20 open, 2 closed\)/, /Commit deals with a problem: 5 of 9 \(55\.6%\)/, /Best case deals with a problem: 3 of 6 \(50\.0%\)/]],
+    "speed-to-lead-audit": [[sample("leads.csv"), "--by", "Owner"], [/Leads: 28/, /Answered: 24 of 27 \(88\.9%\)/, /Median response: 31 min/, /Within 5 minutes: 10 of 27 leads \(37\.0%\)/]],
+    "lead-routing-audit": [[sample("routed-leads.csv"), "--rules", sample("routing-rules.json"), "--today", TODAY], [/Leads: 30 \(27 with an owner, 3 with none\)/, /Leads with a problem: 9 of 30 \(30\.0%\)/, /Not checked: leads whose owner is not in the rules: Lead Queue \(1\), Pia Hollis \(1\)/]],
+    "icp-scoring": [[sample("accounts.csv"), "--rubric", sample("rubric.json")], [/Accounts: 16/, /A +80 or more +5 +31\.3%/, /Scores: lowest -10, median 57\.5, highest 100/]],
+    "territory-balance": [[sample("territory-accounts.csv"), "--value", "Employees", "--value", "Pipeline"], [/Accounts: 25 \(23 with an owner, 2 with none\)/, /Most to fewest: 9 to 1/]],
+    "win-loss-summary": [[sample("closed-deals.csv"), "--today", TODAY, "--by", "Source"], [/Deals: 42 \(18 won, 20 lost, 2 not closed, 2 left out\)/, /Win rate by deals: 47\.4% \(18 won of 38 closed\)/]],
+    "utm-audit": [[sample("links.csv")], [/Links: 17/, /Links with a problem: 12 of 17 \(70\.6%\)/]],
+  };
+  assert.deepEqual(Object.keys(runs).sort(), Object.keys(h.SCRIPTS).sort());
+  Object.entries(runs).forEach(([name, [argv, expected]]) => {
+    const first = h.runScript(name, argv);
+    assert.equal(first.code, 0, `${name}: ${first.err}`);
+    expected.forEach((pattern) => assert.match(first.out, pattern, name));
+    assert.doesNotMatch(first.out, /this machine's date/, name);
+    assert.equal(onAnotherDay(() => h.runScript(name, argv)).out, first.out, `${name} gives a different answer on another day`);
+    // The same numbers as JSON, so an agent can read them exactly.
+    const asJson = h.runScript(name, argv.concat("--json"));
+    assert.equal(asJson.code, 0, name);
+    assert.equal(typeof JSON.parse(asJson.out), "object", name);
+  });
+});
+
+test("a script writes nothing unless asked: the sample folder is unchanged after every run", () => {
+  const before = h.filesUnder("sample");
+  Object.keys(h.SCRIPTS).forEach((name) => h.runScript(name, ["--help"]));
+  assert.deepEqual(h.filesUnder("sample"), before);
+  assert.equal(before.length, 12);
+});
+
+test("the ten tools give stable numbers on the sample folder", () => {
+  const listed = call("list_files", {});
+  assert.match(listed, /Data files: 10 \(\.csv, \.tsv and \.txt\)/);
+  ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
+  assert.ok(!listed.includes("rubric.json"));
+
+  const preview = call("preview_file", { file: "opportunities.csv", rows: 2 });
+  assert.match(preview, /Rows: 18 \(not counting the header row\)/);
+  assert.match(preview, /Columns: 10, separated by comma/);
+
+  const pipeline = call("pipeline_hygiene", { file: "opportunities.csv", today: TODAY });
+  assert.match(pipeline, /Deals: 18 \(15 open, 3 closed\)/);
+  assert.match(pipeline, /Open deals with a problem: 8 of 15 \(53\.3%\)/);
+
+  const speed = call("speed_to_lead", { file: "leads.csv", group_by: ["Owner"] });
+  assert.match(speed, /Answered: 24 of 27 \(88\.9%\)/);
+  assert.match(speed, /Median response: 31 min/);
+  assert.match(speed, /Within 5 minutes: 10 of 27 leads \(37\.0%\)/);
+
+  const scores = call("score_accounts", { file: "accounts.csv", rubric: "rubric.json" });
+  assert.match(scores, /Accounts: 16/);
+  assert.match(scores, /Scores: lowest -10, median 57\.5, highest 100/);
+
+  const utms = call("audit_utms", { file: "links.csv" });
+  assert.match(utms, /Links with a problem: 12 of 17 \(70\.6%\)/);
+  assert.match(utms, /None was opened/);
+
+  const duplicates = call("find_duplicates", { file: "crm-accounts.csv" });
+  assert.match(duplicates, /Records: 12/);
+  assert.match(duplicates, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
+  assert.match(duplicates, /Extra records if every group were merged: 3/);
+
+  const routing = call("audit_lead_routing", { file: "routed-leads.csv", rules: "routing-rules.json" });
+  assert.match(routing, /Leads with a problem: 12 of 30 \(40\.0%\)/);
+
+  // The script counts 9 of 30 on the same file, because it lists two kinds of lead as not checked.
+  // The README and both skills say so.
+  assert.ok(readme.includes("On the sample the tool reports 12 of 30 leads and the script 9 of 30."));
+  assert.match(h.read("skills/lead-routing-audit/SKILL.md"), /The two do not count the same way/);
+
+  const forecast = call("check_forecast", { file: "forecast.csv", today: TODAY, period_end: "2026-12-31" });
+  assert.match(forecast, /Commit and best case deals with a problem: 8 of 15 \(53\.3%\)/);
+
+  const health = call("data_health", { file: "contacts.csv" });
+  assert.match(health, /Rows: 20 \(not counting the header row\)/);
+  assert.match(health, /Clean cells: 155 of 200 \(77\.5%\)/);
+});
+
+test("the tools give the same answer on another day", () => {
+  const each = () => [call("pipeline_hygiene", { file: "opportunities.csv", today: TODAY }), call("check_forecast", { file: "forecast.csv", today: TODAY }), call("speed_to_lead", { file: "leads.csv" })].join("\n");
+  assert.equal(onAnotherDay(each), each());
+});
+
+test("the numbers in the README try-it section are the ones the samples give", () => {
+  const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
+  ["list ten data files", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
+  const quoted = Array.from(tryIt.matchAll(/prints "([^"]+)"/g), (found) => found[1]);
+  const commands = h.codeBlocks(tryIt).filter((block) => block.startsWith("node skills/"));
+  assert.equal(quoted.length, 2);
+  assert.equal(commands.length, 2);
+  commands.forEach((command, index) => {
+    const words = command.split(" ").slice(1);
+    const skill = words[0].split("/")[1];
+    const argv = words.slice(1).map((word) => (word.startsWith("sample/") ? path.join(h.root, ...word.split("/")) : word));
+    const result = h.runScript(skill, argv);
+    assert.equal(result.code, 0, command);
+    assert.ok(result.out.includes(quoted[index]), `${command} does not print ${quoted[index]}`);
+  });
+});
+
+test("the tools refuse a file outside the folder they were given", () => {
+  ["../README.md", "../server/package.json", path.join(h.root, "README.md")].forEach((file) => {
+    const outcome = tools.call(tools.find("preview_file"), openRoot(sampleDir), { file }, () => {});
+    assert.equal(outcome.isError, true, file);
+    assert.equal(outcome.data, null);
+  });
+});
+
+// Starts the server the way the plugin's .mcp.json says to, with the two
+// variables filled in as Claude Code would, and talks to it over its pipes.
+function session(messages) {
+  const entry = h.readJson(".mcp.json").mcpServers.gtm;
+  const fill = (word) => word.replace("${CLAUDE_PLUGIN_ROOT}", h.root).replace("${user_config.exports_folder}", sampleDir);
+  assert.equal(entry.command, "node");
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, entry.args.map(fill), { stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (chunk) => (out += chunk));
+    child.stderr.on("data", (chunk) => (err += chunk));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, err, replies: out.split("\n").filter(Boolean).map((line) => JSON.parse(line)) }));
+    child.stdin.end(messages.map((message) => JSON.stringify(message)).join("\n") + "\n");
+  });
+}
+
+test("started as the plugin starts it, the server lists ten read-only tools and answers a call", async () => {
+  const { code, err, replies } = await session([
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "plugin-test", version: "1" } } },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "find_duplicates", arguments: { file: "crm-accounts.csv" } } },
+    { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "preview_file", arguments: { file: "../README.md" } } },
+  ]);
+  assert.equal(code, 0, err);
+  assert.equal(replies.length, 4);
+  const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
+  assert.equal(byId[1].result.serverInfo.name, "gtm-mcp-server");
+  assert.equal(byId[1].result.serverInfo.version, h.readJson("upstream.json").sources.server.version);
+  assert.deepEqual(byId[2].result.tools.map((tool) => tool.name), h.TOOLS);
+  byId[2].result.tools.forEach((tool) => {
+    assert.equal(tool.annotations.readOnlyHint, true, tool.name);
+    assert.equal(tool.annotations.destructiveHint, false, tool.name);
+    assert.equal(tool.annotations.openWorldHint, false, tool.name);
+  });
+  assert.notEqual(byId[3].result.isError, true);
+  assert.match(byId[3].result.content[0].text, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
+  assert.equal(byId[4].result.isError, true);
+  assert.match(byId[4].result.content[0].text, /outside the root folder/);
+  // Diagnostics name no folder and hold no file contents.
+  assert.ok(!err.includes(sampleDir));
+  assert.ok(!err.includes("Copperleaf"));
+});
+
+test("with no folder set, the server does not start", async () => {
+  const child = spawn(process.execPath, [path.join(h.root, "server", "bin", "gtm-mcp.js")], { stdio: ["pipe", "pipe", "pipe"] });
+  let out = "";
+  child.stdout.on("data", (chunk) => (out += chunk));
+  child.stdin.end();
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  assert.equal(code, 2);
+  assert.equal(out, "");
+});
