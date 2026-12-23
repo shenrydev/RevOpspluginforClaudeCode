@@ -39,7 +39,7 @@ Useful options:
 - `--from 2026-10-01` and `--to 2026-12-31` count only deals closed between those days, both included. `--to` defaults to the `--today` date.
 - `--days 90` counts only deals closed in the 90 days up to `--today`. It is not used together with `--from` or `--to`.
 - `--by Owner` shows the win rate for each value of one column.
-- `--won "Closed Won,Signed"` and `--lost "Closed Lost,Disqualified"` name the values that mean each outcome. By default a value with the word "won" in it is won, and one with the word "lost" in it is lost.
+- `--won "Closed Won,Signed"` and `--lost "Closed Lost,Disqualified"` name the values that mean each outcome. By default a value with the word "won" in it is won, and one with the word "lost" in it is lost. "Not won" counts as lost, and a value with both words is left out. An amount below zero counts as 0.
 - `--min-sample 20` changes how many closed deals a rate needs before it is shown without a small-sample warning. The default of 10 is a setting, not a standard.
 - `--out counted-deals.csv` saves every counted deal with "Outcome" and "Cycle days" columns. Offer this when the user wants to check which deals were counted.
 - `--day-first` reads 3/4/2026 as 3 April. `--limit 25` prints more loss reasons and group values. `--help` lists everything.

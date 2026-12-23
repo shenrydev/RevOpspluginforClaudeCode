@@ -296,3 +296,41 @@ test("runs from the command line with exit codes 0 and 2", () => {
   assert.equal(help.status, 0);
   assert.match(help.stdout, /^win-loss\.js:/);
 });
+
+// ---- Fixes from the code review ----
+
+test("a stage that says not won is a loss, and a value with both words is left out", () => {
+  ["Closed - Not Won", "not won", "Closed Not-Won", "No Won", "Never won", "Won't proceed", "unwon"].forEach((value) =>
+    assert.notEqual(outcomeOf(value, null, null), "won", value),
+  );
+  ["Closed - Not Won", "not won", "Closed Not-Won", "unwon"].forEach((value) => assert.equal(outcomeOf(value, null, null), "lost", value));
+  assert.equal(outcomeOf("Won or lost", null, null), null);
+  // The usual values still read as before, with or without a space.
+  ["Closed Won", "won", "WON", "ClosedWon", "closed-won"].forEach((value) => assert.equal(outcomeOf(value, null, null), "won", value));
+  ["Closed Lost", "lost", "ClosedLost"].forEach((value) => assert.equal(outcomeOf(value, null, null), "lost", value));
+  ["Negotiation", "Wonderful", "Lostwithiel", ""].forEach((value) => assert.equal(outcomeOf(value, null, null), null, value));
+  // A list given on the command line decides on its own.
+  assert.equal(outcomeOf("Closed - Not Won", ["closed - not won"], null), "won");
+  assert.equal(outcomeOf("Closed - Not Won", ["signed"], null), "lost");
+});
+
+test("an amount below zero counts as 0, is reported, and cannot push a rate past 100%", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "win-loss-negative-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "deals.csv");
+  fs.writeFileSync(
+    file,
+    HEADER +
+      "A,Closed Won,1300,2026-10-01,2026-11-01,,Web\n" +
+      "B,Closed Lost,-500,2026-10-01,2026-11-02,Price,Web\n" +
+      "C,Closed Lost,200,2026-10-01,2026-11-03,Price,Web\n",
+  );
+  const text = winLoss(file, "--today", "2026-12-15");
+  assert.equal(text.code, 0);
+  assert.match(text.out, /Win rate by amount: 86\.7% \(1,300 won of 1,500 closed\)/);
+  assert.match(text.out, /Left out: 1 amount below zero\. An amount below zero counts as 0\. The deal is still counted\./);
+  const data = json(file, "--today", "2026-12-15");
+  assert.equal(data.couldNotRead.negativeAmount, 1);
+  assert.equal(data.overall.winRateByAmount, 86.7);
+  data.lossReasons.forEach((entry) => assert.ok(entry.amount >= 0));
+});

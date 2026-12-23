@@ -102,11 +102,28 @@ function nameList(value, option) {
 }
 
 // "won", "lost" or null for a deal that is still open or has another outcome.
+// With no --won or --lost list, the words decide. "Not won" and "won't
+// proceed" are not wins: a "won" with a negation before it counts as lost, and
+// a value that holds both words is left out, because it cannot be told apart.
+const WON_WORD = /\b(closed)?won\b/;
+const LOST_WORD = /\b(closed)?lost\b/;
+const NOT_WON = /\b(not|non|no|never)[\s_-]*won\b|\bunwon\b/;
 function outcomeOf(value, wonList, lostList) {
   const text = value.trim().toLowerCase();
-  if (wonList ? wonList.includes(text) : /\bwon\b/.test(text)) return "won";
-  if (lostList ? lostList.includes(text) : /\blost\b/.test(text)) return "lost";
-  return null;
+  if (wonList || lostList) {
+    if (wonList ? wonList.includes(text) : wordOutcome(text) === "won") return "won";
+    if (lostList ? lostList.includes(text) : wordOutcome(text) === "lost") return "lost";
+    return null;
+  }
+  return wordOutcome(text);
+}
+function wordOutcome(text) {
+  const words = text.replace(/['\u2019]/g, "");
+  if (NOT_WON.test(words)) return "lost";
+  const won = WON_WORD.test(words);
+  const lost = LOST_WORD.test(words);
+  if (won && lost) return null;
+  return won ? "won" : lost ? "lost" : null;
 }
 
 function dayOption(value, option) {
@@ -179,7 +196,7 @@ function analyse(table, options) {
 
   const cell = (row, key) => (columns[key] === -1 ? "" : row[columns[key]].trim());
   const leftOut = { noCloseDate: 0, closeDateNotRead: 0, beforePeriod: 0, afterPeriod: 0 };
-  const unreadable = { amount: 0, created: 0 };
+  const unreadable = { amount: 0, created: 0, negativeAmount: 0 };
   const cycleLeftOut = { noCreated: 0, createdAfterClose: 0 };
   const counted = [];
   let notClosed = 0;
@@ -205,6 +222,9 @@ function analyse(table, options) {
     if (amountText !== "") {
       const parsed = c.parseNumber(amountText);
       if (parsed === null) unreadable.amount++;
+      // An amount below zero, such as a credit or a refund row, would push the
+      // win rate by amount past 100%. It is counted as 0 and reported.
+      else if (parsed < 0) unreadable.negativeAmount++;
       else amount = parsed;
     }
     let cycleDays = null;
@@ -327,7 +347,7 @@ function body(file, options, session) {
   else if (period.from === null) out(`Period: every close date up to ${period.to}`);
   else out(`Period: close dates from ${period.from} to ${period.to}${period.days === null ? "" : ` (${c.plural(period.days, "day", "days")})`}`);
   out(`Columns used: ${columnsUsed(headers, result)}`);
-  out(`Won means: ${result.wonList ? result.wonList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "won" in it'}`);
+  out(`Won means: ${result.wonList ? result.wonList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "won" in it, unless "not" or "no" comes before it'}`);
   out(`Lost means: ${result.lostList ? result.lostList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "lost" in it'}`);
   if (result.leftOutTotal > 0) {
     const leftOut = result.leftOut;
@@ -347,6 +367,7 @@ function body(file, options, session) {
   else out("Not checked: win rate by amount. No amount column was found.");
   if (result.smallSample) out(`Small sample: ${c.plural(overall.closed, "closed deal", "closed deals")}, under the ${c.count(result.minSample)} set by --min-sample. One deal moves the rate a lot.`);
   if (result.unreadable.amount > 0) out(`Could not read: ${c.plural(result.unreadable.amount, "amount", "amounts")}. An unreadable amount counts as 0.`);
+  if (result.unreadable.negativeAmount > 0) out(`Left out: ${c.plural(result.unreadable.negativeAmount, "amount", "amounts")} below zero. An amount below zero counts as 0. The deal is still counted.`);
 
   out("");
   if (result.cycle === null) out(`Not checked: days from created to closed. No ${result.columns.created === -1 ? "created" : "close date"} column was found.`);

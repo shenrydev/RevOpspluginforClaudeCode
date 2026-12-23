@@ -12,7 +12,7 @@
       "name": "GTM Agent Skills",
       "repository": "https://github.com/shenrydev/gtm-agent-skills",
       "version": "0.3.0",
-      "commit": "a108826a83ad5dc4085b4ea15242d0b79d5b7e58",
+      "commit": "bfbdf5325d05378813562ac7287ff8d71cfb5fb1",
       "copied": "the scripts and sample folders of each skill, into skills/. The SKILL.md files are adapted for the plugin and are not listed."
     },
     "sample": {
@@ -97,6 +97,6 @@
     "skills/win-loss-summary/sample/opportunities.csv": "257b6c2572ae8ab1061d318156b20541a551bab544d0abe916472b49a1637fd0",
     "skills/win-loss-summary/scripts/common.js": "db226e3236ff18129e2c4b5de08bcdca0f12857a9ec21bcf1f8f910da2d10111",
     "skills/win-loss-summary/scripts/csv.js": "e4bb9b7c79b63f3fe000be1215d82dd826467b3c5edec7f179d535f176350e2d",
-    "skills/win-loss-summary/scripts/win-loss.js": "89181a61dc4c748c1e4c11f404d698f82af64b2d7ed70a7fea4e24346826825f"
+    "skills/win-loss-summary/scripts/win-loss.js": "aa990ac0a8d7bfa4de7380b7a1573f0c06c310fdb5effc01d9ccf9dfd9e2cb73"
   }
 }
