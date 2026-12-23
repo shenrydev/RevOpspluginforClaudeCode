@@ -5,7 +5,7 @@
       "name": "GTM MCP Server",
       "repository": "https://github.com/shenrydev/gtmmcpserver",
       "version": "0.2.0",
-      "commit": "72d7c0a9daf1627b04832689410951d83ac751cf",
+      "commit": "32671ae82d78617df2883cb9813b81f223777cbc",
       "copied": "bin, lib, sample, package.json and LICENSE, into server/"
     },
     "skills": {
@@ -34,7 +34,7 @@
     "sample/rubric.json": "7e790b50f4383b3b1704ae2e7c74772299b1b03b27a4c3c8de48e654b743e663",
     "sample/territory-accounts.csv": "d5667eab730b92be3a884967b580f23f4cbfd9b9f18bf9f3af8aefe97cec4adb",
     "server/LICENSE": "99dd75d9661ed7072d34317c0ad3440a06e21edfabfeb07a487bacab50319023",
-    "server/bin/gtm-mcp.js": "cca883808d5527f622279f2c6c4df3b1e90fea259e106c19da89472263c862ac",
+    "server/bin/gtm-mcp.js": "61edb46e14122fd4be7d934e8dc948053a0517223c05106bf0a736cd7b3eb2ec",
     "server/lib/common.js": "8cd126cf6edd76c685494a5681575aea59d4b5ed5488075022331b5a1ea8ab45",
     "server/lib/csv.js": "c38061e44e180bdadea71fc2618c8536fe8a502421bc75e8b1c4efbfceddad0d",
     "server/lib/dedupe.js": "9d4fdc2f86181290093e12f73459e22bc45e1803d069a63674dd48ede539e09f",
