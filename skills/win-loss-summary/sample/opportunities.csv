@@ -1,0 +1,43 @@
+Opportunity ID,Opportunity Name,Stage,Amount,Created Date,Close Date,Loss Reason,Source,Owner
+O-5001,Copperleaf Freight new logo,Closed Won,12000,2026-06-19,2026-07-10,,Referral,Juniper Vale
+O-5002,Tidewater Looms renewal,Closed Won,48000,2026-07-13,2026-08-16,,Referral,Bram Thistle
+O-5003,Bluefin Cabinetry expansion,Closed Won,7500,2026-08-06,2026-09-22,,Inbound,Marisol Quince
+O-5004,Saltmarsh Veterinary Group pilot,Closed Lost,26000,2026-08-09,2026-10-29,Price,Inbound,Otto Fenwick
+O-5005,Larkspur Print Works new logo,Closed Won,,2026-09-23,2026-12-05,,Inbound,Juniper Vale
+O-5006,Embergate Kitchens renewal,Closed Lost,9000,2026-04-21,2026-08-14,No decision,Outbound,Bram Thistle
+O-5007,Quillfeather Schools expansion,Closed Lost,18500,2026-08-14,2026-09-20,Chose a competitor,Outbound,Marisol Quince
+O-5008,Fernhollow Outfitters pilot,Closed Won,54000,2026-09-05,2026-10-27,,Outbound,Otto Fenwick
+O-5009,Mossgiel Hardware new logo,Closed Lost,14000,,2026-12-03,Price,Event,Juniper Vale
+O-5010,Thimbleberry Cafe Group renewal,Closed Won,22000,2026-05-26,2026-08-12,,Partner,Bram Thistle
+O-5011,Hollowbrook Dairy expansion,Closed Won,6500,2026-08-18,2026-09-18,,Referral,Marisol Quince
+O-5012,Kettlecreek Brewing pilot,Closed Lost,40000,2026-06-25,2026-10-25,Timing,Referral,Otto Fenwick
+O-5013,Marrowfield Joinery new logo,Closed Lost,31000,2026-10-18,2026-12-01,No decision,Inbound,Juniper Vale
+O-5014,Pennywhistle Toys renewal,Closed Lost,16000,2026-06-10,2026-08-10,Missing feature,Inbound,Bram Thistle
+O-5015,Ravenscar Marine expansion,Closed Won,27500,2026-08-24,2026-09-16,,Inbound,Marisol Quince
+O-5016,Sundial Optics pilot,Closed Lost,8000,2026-07-20,2026-10-23,Price,Outbound,Otto Fenwick
+O-5017,Wrenfield Bakeries new logo,Closed Lost,61000,2026-08-09,2026-11-29,No decision,Outbound,Juniper Vale
+O-5018,Yarrowdale Clinics renewal,Closed Lost,11000,2026-07-05,2026-08-08,,Outbound,Bram Thistle
+O-5019,Alderbank Surveyors expansion,Closed Won,23000,2026-07-01,2026-09-14,,Event,Marisol Quince
+O-5020,Brackenridge Movers pilot,Closed Lost,4500,2026-08-14,2026-10-21,Price,Partner,Otto Fenwick
+O-5021,Cinderford Glass new logo,Closed Won,12000,2026-10-17,2026-11-27,,Referral,Juniper Vale
+O-5022,Dovecote Stationery renewal,Closed Won,48000,2026-06-13,2026-08-06,,Referral,Bram Thistle
+O-5023,Elmhurst Fencing expansion,Closed Won,7500,2026-07-07,2026-09-12,,Inbound,Marisol Quince
+O-5024,Foxglove Florists pilot,Closed Lost,26000,2026-09-08,2026-10-19,No decision,Inbound,Otto Fenwick
+O-5025,Gorsefield Farms new logo,Closed Lost,32000,2026-09-28,2026-11-25,Chose a competitor,Inbound,Juniper Vale
+O-5026,Harrowgate Tiles renewal,Closed Won,9000,2026-06-19,2026-08-04,,Outbound,Bram Thistle
+O-5027,Inglenook Stoves expansion,Closed Lost,18500,2026-06-10,2026-09-10,Price,Outbound,Marisol Quince
+O-5028,Juniper Row Dental pilot,Closed Lost,54000,2026-06-30,2026-10-17,Timing,Outbound,Otto Fenwick
+O-5029,Kestrel Point Storage new logo,Closed Lost,14000,2026-10-23,2026-11-23,No decision,Event,Juniper Vale
+O-5030,Lanternside Books renewal,Closed Won,22000,2026-06-25,2026-08-02,,Partner,Bram Thistle
+O-5031,Merrowdown Nurseries expansion,Closed Lost,6500,2026-07-05,2026-09-08,Missing feature,Referral,Marisol Quince
+O-5032,Nettlebed Plumbing pilot,Closed Won,40000,2026-08-12,2026-10-15,,Referral,Otto Fenwick
+O-5033,Oakhanger Motors new logo,Closed Won,31000,2026-09-05,2026-11-21,,Inbound,Juniper Vale
+O-5034,Peverell Linen renewal,Closed Lost,16000,2026-04-06,2026-07-31,Price,Inbound,Bram Thistle
+O-5035,Quarrybank Stone expansion,Closed Won,27500,2026-07-25,2026-09-06,,Inbound,Marisol Quince
+O-5036,Rushmere Cycles pilot,Closed Lost,8000,2026-08-19,2026-10-13,No decision,Outbound,Otto Fenwick
+O-5037,Stonechat Roofing new logo,Closed Lost,61000,2026-09-08,2026-11-19,,Outbound,Juniper Vale
+O-5038,Tansy Lane Catering renewal,Closed Won,11000,2026-07-07,2026-07-29,,Outbound,Bram Thistle
+O-5039,Whinfell Timber new logo,Negotiation,35000,2026-10-20,2026-12-30,,Inbound,Otto Fenwick
+O-5040,Yewdale Print pilot,Proposal,9000,2026-11-12,2027-01-20,,Outbound,Bram Thistle
+O-5041,Vetchling Labs expansion,Closed Won,19000,2026-09-01,next week,,Referral,Juniper Vale
+O-5042,Umberfield Paints renewal,Closed Lost,15000,2026-10-05,2026-12-22,Timing,Event,Marisol Quince

@@ -1,0 +1,23 @@
+Opportunity ID,Opportunity Name,Account,Stage,Probability,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner
+O-4001,Copperleaf Freight renewal,Copperleaf Freight,Negotiation,75,Commit,48000,2026-12-30,2026-12-10,Send redlined order form,Juniper Vale
+O-4002,Tidewater Looms expansion,Tidewater Looms,Proposal,50,Commit,32000,2026-11-30,2026-10-02,,Otto Fenwick
+O-4003,Bluefin Cabinetry new logo,Bluefin Cabinetry,Discovery,25,Commit,26000,2026-12-22,2026-12-08,Book technical call,Marisol Quince
+O-4004,Saltmarsh Veterinary pilot,Saltmarsh Veterinary Group,Qualification,10,Pipeline,12000,2027-02-15,2026-11-28,Confirm budget holder,Juniper Vale
+O-4005,Larkspur Print Works upgrade,Larkspur Print Works,Proposal,50,Best Case,27500,2026-12-18,2026-12-09,Review quote with their buyer,Bram Thistle
+O-4006,Quillfeather Schools rollout,Quillfeather Schools,Closed Won,100,Closed,61000,2026-11-05,2026-11-05,,Otto Fenwick
+O-4007,Embergate Kitchens add-on,Embergate Kitchens,Negotiation,75,commit,18500,2026-12-19,2026-12-12,Legal review on their side,Marisol Quince
+O-4008,Pennywhistle Toys new logo,Pennywhistle Toys,Discovery,25,Pipeline,22000,2027-02-01,,Send intro deck,Bram Thistle
+O-4009,Hollowbrook Dairy renewal,Hollowbrook Dairy Co-op,Negotiation,75,Commit,40000,2027-01-15,2026-12-11,Follow up on pricing,Bram Thistle
+O-4010,Fernhollow Outfitters pilot,Fernhollow Outfitters,Proposal,50,Upside,,2026-12-29,2026-12-11,Scope the pilot,Juniper Vale
+O-4011,Windlass Marine Parts,Windlass Marine Parts,Closed Lost,0,Omitted,15000,2026-10-10,2026-10-09,,Marisol Quince
+O-4012,Thimbleberry Cafe Group,Thimbleberry Cafe Group,Proposal,50,Best Case,9000,2026-12-05,2026-10-20,,Otto Fenwick
+O-4013,Garnet Row Dental expansion,Garnet Row Dental,Negotiation,75,Commit,55000,2026-12-23,2026-12-14,Final call with their finance lead,Bram Thistle
+O-4014,Mossgiel Hardware,Mossgiel Hardware,Proposal,50,Best Case,"1,250.50",2026-12-30,2026-12-01,Revise quote,Marisol Quince
+O-4015,Driftwood Hostels,Driftwood Hostels,Qualification,10,Commit,14000,12/28/2026,12/09/2026,Intro to operations lead,Otto Fenwick
+O-4016,Ashgrove Tutors,Ashgrove Tutors,Discovery,25,Stretch,7500,2027-01-20,2026-12-03,Share case notes,Juniper Vale
+O-4017,Kettlecreek Brewing renewal,Kettlecreek Brewing,Negotiation,75,Commit,23000,,2026-12-07,Send renewal terms,Bram Thistle
+O-4018,Plumtree Opticians,Plumtree Opticians,Proposal,50,Best Case,31000,2027-01-12,2026-12-13,Demo for the practice manager,Juniper Vale
+O-4019,Marrowfield Joinery,Marrowfield Joinery,Discovery,25,Omitted,16000,2027-03-01,2026-11-02,,Otto Fenwick
+O-4020,Oxbow Lantern Works,Oxbow Lantern Works,Negotiation,75,Commit,36500,2026-12-17,2026-12-12,Countersign the order form,Juniper Vale
+O-4021,Sorrelbank Nurseries,Sorrelbank Nurseries,Qualification,10,,8000,2027-02-10,2026-12-04,Qualify the budget,Marisol Quince
+O-4022,Brackenridge Cycles,Brackenridge Cycles,Proposal,50,Best Case,19000,soon,2026-12-10,Send revised proposal,Bram Thistle

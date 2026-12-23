@@ -1,0 +1,19 @@
+{
+  "name": "Example fit score",
+  "notes": "A made-up rubric for a made-up company that sells scheduling tools to firms with crews on the road. The points are one person's judgment. Change them to match yours.",
+  "rules": [
+    { "label": "Industry we sell to most", "column": "Industry", "test": "one_of", "values": ["Logistics", "Construction", "Manufacturing"], "points": 30 },
+    { "label": "Has crews on the road", "column": "Uses Field Crews", "test": "equals", "value": "Yes", "points": 25 },
+    { "label": "50 to 500 employees", "column": "Employees", "test": "between", "min": 50, "max": 500, "points": 20 },
+    { "label": "Over 500 employees", "column": "Employees", "test": "at_least", "value": 501, "points": 10 },
+    { "label": "In a country we serve", "column": "Country", "test": "one_of", "values": ["United States", "Canada"], "points": 10 },
+    { "label": "Notes mention route planning", "column": "Notes", "test": "contains", "value": "route planning", "points": 10 },
+    { "label": "Has a website on file", "column": "Website", "test": "is_filled", "points": 5 },
+    { "label": "Fewer than 20 employees", "column": "Employees", "test": "at_most", "value": 19, "points": -15 }
+  ],
+  "tiers": [
+    { "name": "A", "min": 80 },
+    { "name": "B", "min": 50 },
+    { "name": "C", "min": 0 }
+  ]
+}

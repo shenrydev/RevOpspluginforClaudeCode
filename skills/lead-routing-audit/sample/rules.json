@@ -1,0 +1,10 @@
+{
+  "name": "Example territories",
+  "notes": "Made-up rules for a made-up team of four. Each owner is listed with the territories they usually cover. Change it to match how your team is set up.",
+  "owners": [
+    { "owner": "Juniper Vale", "territories": ["West"] },
+    { "owner": "Otto Fenwick", "territories": ["Central"] },
+    { "owner": "Marisol Quince", "territories": ["East"] },
+    { "owner": "Bram Thistle", "territories": ["North", "East"] }
+  ]
+}
