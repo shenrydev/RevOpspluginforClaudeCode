@@ -24,7 +24,7 @@ Find records that look like the same company or person, and say why. This skill 
 1. The file. It must be a .csv, .tsv or .txt file inside the exports folder, which is `${user_config.exports_folder}`. If they are not sure of the name, call `list_files` and show them what is there.
 2. Nothing else up front. The tool guesses the columns and prints what it used.
 
-If the file is outside the exports folder, say so. Ask the user to copy it into the exports folder, or to change the plugin's exports folder setting. Do not read it another way without asking.
+If the file is outside the exports folder, say so. Ask the user to copy it into the exports folder, or to change the plugin's exports folder setting. Ask before reading it any other way.
 
 ## Step 1: look at the file
 

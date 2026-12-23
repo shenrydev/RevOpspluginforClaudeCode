@@ -46,6 +46,7 @@ Only if there is a leads file with an owner and a territory, and the user has a 
 
 - If the user treats a queue name as no owner, pass it in `unassigned`.
 - The tool checks leads against the rules. It does not judge the rules.
+- The tool counts a lead as a problem when its owner is not in the rules or when no rule covers its territory. The script in `/revops:lead-routing-audit` lists those leads as not checked, so its total for the same file can be lower. Report the tool's numbers here and say they are the tool's.
 
 ## Small files
 

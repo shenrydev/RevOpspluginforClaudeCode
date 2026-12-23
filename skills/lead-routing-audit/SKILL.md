@@ -58,6 +58,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/routing.js" "/path/to/leads.csv" --rules "/pat
 
 The plugin's MCP server also has a read-only tool, `audit_lead_routing`, that works on files in the exports folder. Use this script when the file is somewhere else, or when the user wants a saved file with `--out`.
 
+The two do not count the same way. The tool counts a lead as a problem when its owner is not in the rules or when no rule covers its territory. This script lists those leads as not checked. So the totals for one file can differ. Say which one you used, and do not mix their numbers.
+
 Useful options:
 
 - `--by Territory` also shows the spread inside each value of a column. It can be given up to 3 times, such as `--by Territory --by Source`.
