@@ -1,0 +1,70 @@
+// Shared by the plugin's own tests. Not loaded by any skill, tool or agent.
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const read = (name) => fs.readFileSync(path.join(root, ...name.split("/")), "utf8");
+const readJson = (name) => JSON.parse(read(name));
+const exists = (name) => fs.existsSync(path.join(root, ...name.split("/")));
+
+// Every file under a folder of the repository, as paths with forward slashes.
+// The git folder is left out. A node_modules folder is not, so a test can find one.
+function filesUnder(folder) {
+  const list = [];
+  const walk = (dir) => {
+    fs.readdirSync(path.join(root, ...dir.split("/").filter(Boolean)), { withFileTypes: true }).forEach((entry) => {
+      const name = dir ? `${dir}/${entry.name}` : entry.name;
+      if (entry.name === ".git" && !dir) return;
+      if (entry.isDirectory()) walk(name);
+      else list.push(name);
+    });
+  };
+  walk(folder || "");
+  return list.sort();
+}
+
+// The ten skills copied from GTM Agent Skills and the three written for the plugin.
+const SCRIPTS = {
+  "pipeline-hygiene": "pipeline.js",
+  "speed-to-lead-audit": "response-times.js",
+  "icp-scoring": "score.js",
+  "utm-audit": "utm.js",
+  "lead-routing-audit": "routing.js",
+  "forecast-check": "forecast.js",
+  "territory-balance": "balance.js",
+  "win-loss-summary": "win-loss.js",
+};
+const TEXT_ONLY = ["cold-email-review", "crm-dedupe"];
+const PLUGIN_ONLY = ["crm-health-check", "explain-my-export", "weekly-revops-review"];
+const SKILLS = Object.keys(SCRIPTS).concat(TEXT_ONLY, PLUGIN_ONLY).sort();
+const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health"];
+
+// The front matter of a Markdown file as [key, value] pairs, and the body after it.
+function frontMatter(text) {
+  const normal = text.replace(/\r\n/g, "\n");
+  if (!normal.startsWith("---\n")) return { pairs: [], body: normal };
+  const end = normal.indexOf("\n---\n", 4);
+  const pairs = normal
+    .slice(4, end)
+    .split("\n")
+    .map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]);
+  return { pairs, body: normal.slice(end + 5) };
+}
+
+// The fenced code blocks of a Markdown file, each as its lines joined.
+function codeBlocks(text) {
+  return Array.from(text.replace(/\r\n/g, "\n").matchAll(/```[a-z]*\n([\s\S]*?)\n```/g), (found) => found[1]);
+}
+
+// Runs a skill script in this process and returns what it printed.
+function runScript(skill, argv) {
+  const { run } = require(path.join(root, "skills", skill, "scripts", SCRIPTS[skill]));
+  const out = [];
+  const err = [];
+  const code = run(argv, { out: (line) => out.push(line), err: (line) => err.push(line) });
+  return { code, out: out.join("\n"), err: err.join("\n") };
+}
+
+module.exports = { root, read, readJson, exists, filesUnder, frontMatter, codeBlocks, runScript, SCRIPTS, TEXT_ONLY, PLUGIN_ONLY, SKILLS, TOOLS };
