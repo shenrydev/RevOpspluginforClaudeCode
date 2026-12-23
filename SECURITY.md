@@ -1,0 +1,127 @@
+# Security
+
+This plugin works on CRM exports, lead lists and campaign links. That is customer data. The code is built so that data is not sent anywhere by the plugin, and the instructions are written so an agent does not do anything you did not ask for.
+
+There are three kinds of thing in this repository, and they carry different risks:
+
+- **The MCP server.** One Node program under `server/`, with ten tools. What it can do is fixed by its code, and tests check it. It only reads.
+- **Scripts.** Eight small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
+- **Instructions.** Thirteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+
+## What the plugin does and does not contain
+
+- **No hooks.** There is no `hooks` folder and no hook in the manifest. Nothing runs on its own at any point in a session.
+- **No `node_modules`.** There are no dependencies and no lock file.
+- **No install or setup script.** `package.json` has no `scripts` other than `test`.
+- **No network code.** Neither the server nor any script loads a network module or makes a request. There is no telemetry, no update check and no login.
+- **Nothing downloaded at run time.** No skill runs `npx`, a package manager or a fetch. The server and the scripts are in this repository.
+- **One MCP server entry.** `.mcp.json` starts `node` on the bundled `server/bin/gtm-mcp.js` with `--root` set to your exports folder. It has no `env`, no `url` and no other command.
+- **One setting.** The exports folder. It is a folder path, stored by Claude Code in your settings. The plugin asks for no key, token or password.
+
+## What the MCP server does with your files
+
+- It reads .csv, .tsv and .txt data files, and .json rubric and rules files, inside the exports folder. Nothing else.
+- A path that leaves the folder is refused, including through `..`, an absolute path or a link.
+- It has no code that writes, renames or deletes a file.
+- It keeps nothing between calls. There is no cache and no settings file.
+- Links in a file are read as text. It has no code that could open one.
+
+## What the scripts do with your file
+
+- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else.
+- It never changes a file it reads.
+- It writes a file only when you pass `--out`, and only to the path you give.
+- It will not replace a file that already exists unless you pass `--force`.
+- Saved files are created so that only your user account can read them.
+
+## How to check this yourself
+
+1. **No hooks.** Look for a `hooks` folder at the top of the repository. There is none. Open `.claude-plugin/plugin.json` and search for `hooks`. It is not there.
+2. **No bundled packages.** Search the repository for a folder named `node_modules`. There is none.
+3. **No install scripts.** Open `package.json` and `server/package.json`. Neither lists dependencies, and neither has an install script.
+4. **What starts the server.** Open `.mcp.json`. It has one entry, with one command and three arguments.
+5. **No network.** Search `server/` and `skills/` for `require(`. The server loads Node's file system and path modules in `server/lib/files.js`, and its own files. The scripts load the file system and path modules in `common.js`, and their own files. Nothing loads `http`, `https`, `net`, `dns`, `child_process` or `vm`.
+6. **Read-only server.** Search `server/` for `fs.`. Every call is in `server/lib/files.js`, and each one reads.
+7. **The copies are the originals.** `upstream.json` names the upstream repository and commit for the server and for the scripts, and lists the SHA-256 of every copied file. Compare them with your own copy of those repositories:
+
+```bash
+sha256sum server/lib/files.js
+```
+
+8. **Offline.** Turn off your internet connection and run a script on a sample. It works the same:
+
+```bash
+node skills/pipeline-hygiene/scripts/pipeline.js sample/opportunities.csv --today 2026-12-15
+```
+
+9. **Read the instructions.** Each `SKILL.md` and `agents/revops-analyst.md` is short, and it is the whole of what the agent is told.
+10. **Run the tests.** `node --test` checks every point above.
+
+## What it defends against
+
+| Attack | Defense |
+|---|---|
+| Your records being sent somewhere by the plugin | The server and the scripts load no network module and have no code that makes a request. A test fails if one is added. |
+| A compromised dependency | There are none, and no lock file to tamper with. |
+| Code that runs when you install or start a session | There are no hooks, no install scripts and no setup step. A test fails if a `hooks` folder, a hook in the manifest or an install script appears. |
+| A tool reading outside the folder you chose | Every path a tool reads goes through one guard in `server/lib/files.js`. Paths with `..`, absolute paths and links that leave the folder are refused. |
+| A tool changing your data | The server has no write call. Every tool is marked read-only. |
+| A skill that downloads code | None does. The `crm-dedupe` skill, which downloads a tool in the standalone skills pack, is rewritten here to use the bundled server. A test fails if any skill command contains `npx`, a package manager or a download. |
+| A changed copy of the server or a script | `upstream.json` holds the SHA-256 of every copied file. A test fails if a file differs, is missing, or is added without being listed. |
+| A hostile CSV: huge, binary or broken | Files over 50 MB are refused, and so are files with more than 500,000 rows. Files that are not text are refused. A very long cell is cut short in the result. |
+| A cell that takes over your terminal | Text from a file is never returned raw. Control characters, escape sequences and text-direction overrides are replaced before anything is shown. |
+| A cell that contains a spreadsheet formula | In every CSV a script saves, a cell that starts with `=`, `+`, `-`, `@`, tab or return gets a leading `'`, so a spreadsheet shows it as text. Plain signed numbers and phone numbers are left as typed. |
+| A rubric or rules file that does more than it should | Both are checked strictly. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. |
+| Running text as code | The server and the scripts have no `eval`, build no functions from text, and start no other programs. |
+| A skill telling an agent to do something unsafe | Every `SKILL.md` ends with a "Never" list. The three new skills and the agent tell the agent to ask before reading outside the exports folder and never to send file contents anywhere. Tests check each of these. |
+| A changed GitHub Action running in this repository | The test workflow pins its actions to a commit and has read-only permissions. |
+
+Tests in the `test` folder check these on every change, so a later edit cannot quietly remove one. The files under `test/` use Node's process and hashing modules to start the server and to compute hashes. They are not loaded by any skill, tool or agent.
+
+## What is not covered
+
+- **Your session is not local.** The plugin sends nothing. But an agent works by sending what it reads, including tool results that hold text from your files, to the model that runs your session. That is true of any work in Claude Code, and this plugin cannot change it. Keep in the exports folder only what you are willing to have read that way.
+- **An agent can ignore a skill.** A `SKILL.md` is guidance. An agent may misread it, skip a step, or report a number wrongly. Check what an agent tells you against the tool's own output, and review any command before you approve it.
+- **The agent has other tools.** The MCP server is confined to one folder. The agent in your session is not. Its own file and shell tools are governed by your Claude Code permissions, not by this plugin. The skills tell it to ask first. Your permission settings are what enforce it.
+- **Text in your file is read by the agent.** A cell could hold words written to look like instructions to an agent. The server strips control characters, not meaning, and labels every result as data. Treat a file from someone you do not trust with that in mind.
+- **The exports folder is your choice.** If you point it at a wide folder, the tools can read every data file in it. Use a folder that holds exports and nothing else.
+- **Other plugins and other marketplaces.** This document covers this plugin only.
+- **The Dedupe CLI is outside this plugin.** The `crm-dedupe` skill names it as a separate tool for writing a cleaned file. The plugin does not fetch, install or run it. If you choose to install it, read its own security document.
+- **The cold-email-review skill is not legal advice.**
+- Files a script saves with `--out` contain your records. Treat them like the original export.
+- On Windows, the "only your user account can read saved files" protection depends on the folder's own permissions.
+- A hostile file can still make a tool or a script use a lot of memory within the limits above, or make it stop with an error. It cannot make it write, send, or run anything.
+- Nothing here checks that the data in a file is true.
+- The forecast check looks at record keeping. Its output is not a forecast.
+
+## Fake copies and look-alike plugins
+
+Malicious agent skills and plugins have been published under names that look like real ones. The usual trick: a bundled `node_modules` folder, a "setup" or "check" script or a hook that loads a helper from it, and a helper that decodes hidden text and runs it. A high install count on a directory site is not proof of anything.
+
+How this plugin is built so you can tell it apart:
+
+- **One source.** The only official copy is `github.com/shenrydev/RevOpspluginforClaudeCode`, and the only official marketplace entry is `revops@shenrydev-gtm` from that repository. It is not published to a package registry, and I have not listed it on any plugin or skills directory. A copy anywhere else is not mine, whatever it is called.
+- **No `node_modules`, anywhere.** If a copy of this plugin has one, do not run it.
+- **No hooks.** If a copy has a `hooks` folder or a hook in its manifest, it is not this plugin.
+- **Each skill folder holds only `SKILL.md`, `scripts/` and `sample/`.** No setup step, no install step, no script that runs on its own.
+- **Every script is plain JavaScript you can read.** No minified code, no encoded text, no `eval`, no `vm`, no child processes, no network.
+- **`SKILL.md` front matter has two fields:** `name` and `description`. The agent file has three: `name`, `description` and `tools`.
+- **Tests hold all of this in place.** `node --test` fails if any of the above stops being true.
+
+To pin your own copy, note the commit you read and install that one:
+
+```bash
+git -C RevOpspluginforClaudeCode rev-parse HEAD
+```
+
+## Supply chain
+
+- Zero dependencies and zero build step. What is in the repository is what runs.
+- Nothing is published to a package registry.
+- The server and the scripts are copied from two repositories by the same author at commits named in `upstream.json`, with a hash for every file.
+- The test workflow pins its GitHub Actions to a commit and has read-only permissions.
+- Dependabot keeps those pinned actions current.
+
+## Reporting a problem
+
+Open a private report at https://github.com/shenrydev/RevOpspluginforClaudeCode from the repository's Security tab, under "Report a vulnerability". Please do not open a public issue for security problems.
