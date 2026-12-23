@@ -1,0 +1,18 @@
+Asset,Channel,URL
+December newsletter hero,Email,https://www.copperleaf.example/winter-guide?utm_source=newsletter&utm_medium=email&utm_campaign=winter_guide_2026
+December newsletter footer,Email,https://www.copperleaf.example/winter-guide?utm_source=newsletter&utm_medium=email&utm_campaign=winter_guide_2026&utm_content=footer
+Welcome series step 1,Email,https://www.copperleaf.example/start?utm_source=Newsletter&utm_medium=Email&utm_campaign=welcome_series
+Welcome series step 2,Email,https://www.copperleaf.example/start?utm_source=newsletter&utm_medium=email&utm_campaign=welcome-series
+Social ad carousel A,Paid social,https://www.copperleaf.example/demo?utm_source=social_ads&utm_medium=paid_social&utm_campaign=demo_q4
+Social ad carousel B,Paid social,https://www.copperleaf.example/demo?utm_source=social_ads&utm_medium=paid-social&utm_campaign=demo_q4
+Social ad video,Paid social,https://www.copperleaf.example/demo?utm_source=social_ads&utm_medium=paid_social&utm_campaign=demo_q4&utm_content=video 15s
+Search ad brand,Paid search,https://www.copperleaf.example/demo?utm_source=search_ads&utm_medium=cpc&utm_campaign=brand&utm_term=copperleaf
+Search ad routes,Paid search,https://www.copperleaf.example/demo?utm_source=search_ads&utm_medium=cpc&utm_campaign=routes&utm_campaign=brand
+Partner page link,Partner,https://www.copperleaf.example/partners?utm_source=tidewater&utm_medium=partner
+Trade show flyer code,Event,https://www.copperleaf.example/show?utm_source=flyer&utm_medium=qr&utm_campaign=spring_show
+Trade show banner,Event,https://www.copperleaf.example/show?utm_source=banner&utm_medium=banner&utm_campaign=spring_show
+Webinar invite,Email,https://www.copperleaf.example/webinar?UTM_Source=newsletter&utm_medium=email&utm_campaign=route_webinar
+Webinar reminder,Email,https://www.copperleaf.example/webinar?utm_source=newsletter&utm_medium=email&utm_campaign=
+Blog post link,Organic,https://www.copperleaf.example/blog/route-planning
+Sales signature link,Email,www.copperleaf.example/demo?utm_source=signature&utm_medium=email&utm_campaign=rep_signature
+Customer story PDF link,Content,https://www.copperleaf.example/stories?utm_campaign=customer_stories

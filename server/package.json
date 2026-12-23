@@ -1,0 +1,53 @@
+{
+  "name": "gtm-mcp-server",
+  "version": "0.2.0",
+  "description": "A read-only MCP server for go-to-market operations files: pipeline hygiene, speed to lead, account scoring, UTM checks, duplicate finding, lead routing audits, forecast record checks and column health on CSV exports in one folder. No dependencies, no network code, writes nothing.",
+  "private": false,
+  "license": "MIT",
+  "author": "Sean Henry",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shenrydev/gtmmcpserver.git"
+  },
+  "homepage": "https://github.com/shenrydev/gtmmcpserver#readme",
+  "bugs": {
+    "url": "https://github.com/shenrydev/gtmmcpserver/issues"
+  },
+  "bin": {
+    "gtm-mcp": "bin/gtm-mcp.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "sample",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "gtm",
+    "revops",
+    "sales-ops",
+    "marketing-ops",
+    "pipeline",
+    "speed-to-lead",
+    "lead-scoring",
+    "utm",
+    "dedupe",
+    "lead-routing",
+    "forecast",
+    "csv",
+    "data-quality",
+    "read-only"
+  ]
+}
