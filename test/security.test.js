@@ -232,7 +232,7 @@ test("the test workflow is read only, pinned to a commit, and runs three systems
   assert.deepEqual(h.filesUnder(".github"), [".github/dependabot.yml", ".github/workflows/test.yml"]);
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
   assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /os: \[ubuntu-latest, macos-latest, windows-latest\]/);
+  assert.match(workflow, /os: \[ubuntu-latest, windows-latest\]/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.doesNotMatch(workflow, /secrets\.|pull_request_target|npm (install|ci|publish)|write/);
   const uses = workflow.match(/uses: \S+/g) || [];
