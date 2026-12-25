@@ -164,7 +164,35 @@ test("the crm-dedupe skill audits with the bundled tool and leaves the cleaned f
   assert.match(text, /Never download, install or run another tool/);
   // No command to run at all: the skill only calls tools.
   assert.deepEqual(h.codeBlocks(text), []);
-  ["find_duplicates", "preview_file", "list_files"].forEach((tool) => assert.ok(text.includes("`" + tool + "`"), tool));
+  ["find_duplicates", "explain_match", "preview_file", "list_files"].forEach((tool) => assert.ok(text.includes("`" + tool + "`"), tool));
+});
+
+test("the duplicate skills teach the ignore list and the explain tool, and only for values the user names", () => {
+  const dedupe = h.read("skills/crm-dedupe/SKILL.md");
+  const health = h.read("skills/crm-health-check/SKILL.md");
+  const agent = h.read("agents/revops-analyst.md");
+  [dedupe, health, agent].forEach((text) => {
+    assert.ok(text.includes("`ignore_values`"));
+    assert.ok(text.includes("`explain_match`"));
+    assert.match(text, /switchboard number/);
+    assert.match(text, /shared mailbox/);
+    assert.match(text, /parent company/);
+  });
+  assert.match(h.frontMatter(dedupe).pairs[1][1], /explain_match/);
+  assert.match(dedupe, /why two records were grouped/);
+  assert.match(health, /why two records were grouped/);
+  assert.match(dedupe, /Never put a value in `ignore_values` that the user did not name/);
+  assert.match(health, /Only list a value the user named/);
+  assert.match(dedupe, /Pass the same matching arguments you gave `find_duplicates`/);
+  // The limits the skill gives are the limits in the server.
+  const limits = require("../server/lib/dedupe.js");
+  assert.ok(dedupe.includes(`at most ${limits.MAX_IGNORE_VALUES} values of at most ${limits.MAX_IGNORE_LENGTH} characters each`));
+  assert.ok(h.read("SECURITY.md").includes(`at most ${limits.MAX_IGNORE_VALUES} values of at most ${limits.MAX_IGNORE_LENGTH} characters each`));
+  // The example values in the skill are made up.
+  const example = /`ignore_values: \[([^\]]+)\]`/.exec(dedupe);
+  assert.ok(example, "the skill shows an example list");
+  assert.match(example[1], /555\) 010-01\d\d/);
+  assert.doesNotMatch(example[1].replace(/\.example\b/g, ""), /\.[a-z]{2,}"/);
 });
 
 test("the three new skills use only real tools and skills, ask before leaving the folder, and send nothing", () => {
@@ -200,10 +228,11 @@ test("the argument names the skills and the agent teach are real arguments of th
   });
 });
 
-test("the server's tools are the ten the documents list, in the same order", () => {
+test("the server's tools are the eleven the documents list, in the same order", () => {
   const tools = require("../server/lib/tools.js");
   assert.deepEqual(tools.definitions().map((tool) => tool.name), h.TOOLS);
-  const table = Array.from(readme.split("## The ten MCP tools")[1].split("\n## ")[0].matchAll(/^\| `([a-z_]+)` \|/gm), (found) => found[1]);
+  assert.equal(h.TOOLS.length, 11);
+  const table = Array.from(readme.split("## The eleven MCP tools")[1].split("\n## ")[0].matchAll(/^\| `([a-z_]+)` \|/gm), (found) => found[1]);
   assert.deepEqual(table, h.TOOLS);
   const agent = h.read("agents/revops-analyst.md");
   h.TOOLS.forEach((tool) => assert.ok(agent.includes("`" + tool + "`"), `the agent names ${tool}`));
@@ -255,10 +284,13 @@ test("the counts in the documents are the counts in the repository", () => {
   assert.equal(Object.keys(h.SCRIPTS).length, 8);
   assert.equal(count(/^sample\//), 12);
   assert.equal(count(/^sample\/.*\.(csv|tsv|txt)$/), 10);
-  assert.match(readme, /thirteen skills, one analyst agent and a local, read-only MCP server with ten tools/);
+  assert.match(readme, /thirteen skills, one analyst agent and a local, read-only MCP server with eleven tools/);
   assert.match(readme, /\| 13 skills \|/);
   assert.match(readme, /\| 8 scripts \|/);
   assert.match(readme, /\| 12 sample files \|/);
+  assert.match(h.read("SECURITY.md"), /One Node program under `server\/`, with eleven tools/);
+  assert.match(readme, /Eleven read-only tools/);
+  assert.match(h.read("agents/revops-analyst.md"), /the eleven read-only tools/);
   assert.match(h.read("SECURITY.md"), /Eight small Node programs/);
   assert.match(h.read("SECURITY.md"), /Thirteen `SKILL\.md` files and one agent file/);
   assert.match(manifest.description, /^Thirteen RevOps skills, one analyst agent/);

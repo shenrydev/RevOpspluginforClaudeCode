@@ -74,7 +74,7 @@ test("a script writes nothing unless asked: the sample folder is unchanged after
   assert.equal(before.length, 12);
 });
 
-test("the ten tools give stable numbers on the sample folder", () => {
+test("the eleven tools give stable numbers on the sample folder", () => {
   const listed = call("list_files", {});
   assert.match(listed, /Data files: 10 \(\.csv, \.tsv and \.txt\)/);
   ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
@@ -120,6 +120,44 @@ test("the ten tools give stable numbers on the sample folder", () => {
   const health = call("data_health", { file: "contacts.csv" });
   assert.match(health, /Rows: 20 \(not counting the header row\)/);
   assert.match(health, /Clean cells: 155 of 200 \(77\.5%\)/);
+
+  const explained = call("explain_match", { file: "crm-accounts.csv", row: 4 });
+  assert.match(explained, /Group 1\. Strong match\. 2 records, on rows 2, 4\./);
+  assert.match(explained, /Same website: copperleaf\.example/);
+});
+
+test("an ignored value links nothing, and the explain tool says why a record was grouped, as the documents say", () => {
+  // The one group to review on the sample shares only a phone number.
+  const before = call("find_duplicates", { file: "crm-accounts.csv" });
+  assert.match(before, /Group 3\. Needs review\. 2 records\n {2}Why: Same phone: 5550100148/);
+  const why = call("explain_match", { file: "crm-accounts.csv", row: 12 });
+  assert.match(why, /Row 12: Hollowbrook Feed and Seed/);
+  assert.match(why, /Group 3\. Needs review\. 2 records, on rows 9, 12\./);
+  assert.match(why, /Same phone: 5550100148\n\s+Not strong on its own/);
+  assert.equal((why.match(/^ {2}row \d+/gm) || []).length, 1, "one tie");
+
+  // Written another way than in the file, the number still counts as the same one.
+  const args = { file: "crm-accounts.csv", ignore_values: ["(555) 010-0148"] };
+  const after = call("find_duplicates", args);
+  assert.match(after, /Records: 12/);
+  assert.match(after, /Duplicate groups: 2 \(2 strong, 0 to review\)/);
+  assert.match(after, /Ignored values: 1 value used, 0 matched nothing in the file\./);
+  assert.ok(!after.includes("Hollowbrook"));
+  const alone = call("explain_match", Object.assign({ row: 12 }, args));
+  assert.match(alone, /On the ignore list\. Links nothing\./);
+  assert.doesNotMatch(alone, /^Group \d/m);
+
+  // A value that is in no row changes nothing, and the result says so.
+  const unused = call("find_duplicates", { file: "crm-accounts.csv", ignore_values: ["555-010-0199"] });
+  assert.match(unused, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
+  assert.match(unused, /Ignored values: 1 value used, 1 matched nothing in the file\./);
+
+  // The README and the skill promise these numbers.
+  const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
+  ["Expect 2 duplicate groups, 2 strong and 0 to review.", "Expect one tie, the same phone as row 9, marked not strong on its own."].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
+  const skill = h.read("skills/crm-dedupe/SKILL.md");
+  assert.ok(skill.includes('On the sample, `ignore_values: ["(555) 010-0148"]` takes the result from 3 groups to 2'));
+  assert.ok(skill.includes("shows one tie, the same phone as row 9, marked not strong on its own."));
 });
 
 test("the tools give the same answer on another day", () => {
@@ -170,16 +208,19 @@ function session(messages) {
   });
 }
 
-test("started as the plugin starts it, the server lists ten read-only tools and answers a call", async () => {
+test("started as the plugin starts it, the server lists eleven read-only tools and answers a call", async () => {
   const { code, err, replies } = await session([
     { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "plugin-test", version: "1" } } },
     { jsonrpc: "2.0", method: "notifications/initialized" },
     { jsonrpc: "2.0", id: 2, method: "tools/list" },
     { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "find_duplicates", arguments: { file: "crm-accounts.csv" } } },
     { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "preview_file", arguments: { file: "../README.md" } } },
+    { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "find_duplicates", arguments: { file: "crm-accounts.csv", ignore_values: ["(555) 010-0148"] } } },
+    { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "explain_match", arguments: { file: "crm-accounts.csv", row: 12 } } },
+    { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "explain_match", arguments: { file: "../README.md", row: 2 } } },
   ]);
   assert.equal(code, 0, err);
-  assert.equal(replies.length, 4);
+  assert.equal(replies.length, 7);
   const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
   assert.equal(byId[1].result.serverInfo.name, "gtm-mcp-server");
   assert.equal(byId[1].result.serverInfo.version, h.readJson("upstream.json").sources.server.version);
@@ -193,6 +234,11 @@ test("started as the plugin starts it, the server lists ten read-only tools and 
   assert.match(byId[3].result.content[0].text, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
   assert.equal(byId[4].result.isError, true);
   assert.match(byId[4].result.content[0].text, /outside the root folder/);
+  assert.equal(byId[2].result.tools.length, 11);
+  assert.match(byId[5].result.content[0].text, /Duplicate groups: 2 \(2 strong, 0 to review\)/);
+  assert.match(byId[6].result.content[0].text, /Group 3\. Needs review\. 2 records, on rows 9, 12\./);
+  assert.equal(byId[7].result.isError, true);
+  assert.match(byId[7].result.content[0].text, /outside the root folder/);
   // Diagnostics name no folder and hold no file contents.
   assert.ok(!err.includes(sampleDir));
   assert.ok(!err.includes("Copperleaf"));

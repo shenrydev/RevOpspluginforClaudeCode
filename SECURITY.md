@@ -4,7 +4,7 @@ This plugin works on CRM exports, lead lists and campaign links. That is custome
 
 There are three kinds of thing in this repository, and they carry different risks:
 
-- **The MCP server.** One Node program under `server/`, with ten tools. What it can do is fixed by its code, and tests check it. It only reads.
+- **The MCP server.** One Node program under `server/`, with eleven tools. What it can do is fixed by its code, and tests check it. It only reads.
 - **Scripts.** Eight small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
 - **Instructions.** Thirteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
@@ -72,6 +72,7 @@ node skills/pipeline-hygiene/scripts/pipeline.js sample/opportunities.csv --toda
 | A cell that takes over your terminal | Text from a file is never returned raw. Control characters, escape sequences and text-direction overrides are replaced before anything is shown. |
 | A cell that contains a spreadsheet formula | In every CSV a script saves, a cell that starts with `=`, `+`, `-`, `@`, tab or return gets a leading `'`, so a spreadsheet shows it as text. Plain signed numbers and phone numbers are left as typed. |
 | A rubric or rules file that does more than it should | Both are checked strictly. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. |
+| An ignore list used to do more than ignore | `ignore_values` in `find_duplicates` and `explain_match` holds text to compare and nothing else: at most 100 values of at most 200 characters each. A value is never used as a file name, a pattern or a property name, and it is not repeated in the result. |
 | Running text as code | The server and the scripts have no `eval`, build no functions from text, and start no other programs. |
 | A skill telling an agent to do something unsafe | Every `SKILL.md` ends with a "Never" list. The three new skills and the agent tell the agent to ask before reading outside the exports folder and never to send file contents anywhere. Tests check each of these. |
 | A changed GitHub Action running in this repository | The test workflow pins its actions to a commit and has read-only permissions. |

@@ -1,18 +1,18 @@
 # RevOps plugin for Claude Code
 
-One install gives a RevOps person thirteen skills, one analyst agent and a local, read-only MCP server with ten tools, for work on CRM exports: pipeline hygiene, forecast record checks, speed to lead, lead routing, account scoring, UTM checks, duplicates and data health.
+One install gives a RevOps person thirteen skills, one analyst agent and a local, read-only MCP server with eleven tools, for work on CRM exports: pipeline hygiene, forecast record checks, speed to lead, lead routing, account scoring, UTM checks, duplicates and data health.
 
 Everything is in this repository. Nothing is downloaded when a skill or a tool runs. There are no dependencies, no hooks, no install scripts and no network code. Your files stay on your machine.
 
-Version 0.1.0. MIT license. More about it: https://seankhenry.com/tools/revops-plugin
+Version 0.2.0. MIT license. More about it: https://seankhenry.com/tools/revops-plugin
 
 ## What is inside
 
 | Part | What it is |
 |---|---|
-| 13 skills | Plain instruction files. Ten come from the open source GTM Agent Skills pack, version 0.3.0. Three are new and combine the pieces. |
+| 13 skills | Plain instruction files. Ten come from the open source GTM Agent Skills pack, version 0.3.1. Three are new and combine the pieces. |
 | 8 scripts | Small Node programs that eight of the skills run on a file you name. Copied unchanged from GTM Agent Skills. |
-| 1 MCP server | The open source GTM MCP Server, version 0.2.0, copied unchanged into `server/`. Ten read-only tools, confined to one folder you choose. |
+| 1 MCP server | The open source GTM MCP Server, version 0.3.0, copied unchanged into `server/`. Eleven read-only tools, confined to one folder you choose. |
 | 1 agent | `revops-analyst`, a careful analyst that cites the file and column behind every number. |
 | 12 sample files | Made-up exports in `sample/` to try everything on. |
 
@@ -70,12 +70,12 @@ These three are instructions only. They use the MCP tools, ask before reading an
 | `/revops:territory-balance` | How accounts and their value are spread across owners. | Script |
 | `/revops:win-loss-summary` | Win rate, cycle length and loss reasons for closed deals. | Script |
 | `/revops:utm-audit` | UTM tags on a list of links. Links are read as text and never opened. | Script |
-| `/revops:crm-dedupe` | Likely duplicate records, with the reason each group matched. Audit only. | MCP tool |
+| `/revops:crm-dedupe` | Likely duplicate records, with the reason each group matched. Can leave out values you name, and explain one record. Audit only. | MCP tools |
 | `/revops:cold-email-review` | A checklist review and a rewrite of an outbound email you paste. | Text only |
 
 The scripts can save a file of flagged rows when you pass `--out`. The MCP tools never write.
 
-**About `crm-dedupe`.** In the standalone skills pack this skill downloads a command line tool. In this plugin it does not. It uses the bundled `find_duplicates` tool and only audits. Writing a cleaned file is out of scope for the plugin. A separate open source tool, the Dedupe CLI, does that: https://github.com/shenrydev/dedupe-cli Installing it is your choice. The plugin does not fetch it.
+**About `crm-dedupe`.** In the standalone skills pack this skill downloads a command line tool. In this plugin it does not. It uses the bundled `find_duplicates` and `explain_match` tools and only audits. Writing a cleaned file is out of scope for the plugin. A separate open source tool, the Dedupe CLI, does that: https://github.com/shenrydev/dedupe-cli Installing it is your choice. The plugin does not fetch it.
 
 ## The agent
 
@@ -83,7 +83,7 @@ The scripts can save a file of flagged rows when you pass `--out`. The MCP tools
 
 It reports each number with the file and column it came from, never fills in a number the file does not hold, and says when a file or a group is too small to compare.
 
-## The ten MCP tools
+## The eleven MCP tools
 
 The bundled server is named `gtm`. Every tool only reads.
 
@@ -99,6 +99,9 @@ The bundled server is named `gtm`. Every tool only reads.
 | `audit_lead_routing` | Checks leads against routing rules you saved as a .json file in the folder. |
 | `check_forecast` | Checks whether commit and best case deals are supported by their records. |
 | `data_health` | Measures how complete and clean each column is. |
+| `explain_match` | Explains why one record is, or is not, in a duplicate group. |
+
+`find_duplicates` and `explain_match` take `ignore_values`: values that must never link records, such as a shared switchboard number, a shared mailbox or a parent company's website. Name the value when you ask, and the agent passes it on.
 
 ## Try it in five minutes
 
@@ -114,6 +117,8 @@ Then run `/plugin configure revops@shenrydev-gtm` and set the exports folder to 
 2. **Pipeline.** Ask: "Run pipeline hygiene on opportunities.csv as of 2026-12-15." The answer should say 18 deals, 15 open, and 8 of 15 open deals with a problem.
 3. **Speed to lead.** Ask: "How fast are we answering leads in leads.csv, by owner?" Expect 24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes.
 4. **Duplicates.** Run `/revops:crm-dedupe` on `crm-accounts.csv`. Expect 12 records and 3 duplicate groups, 2 strong and 1 to review.
+   - Then ask: "Why is row 12 in a group?" Expect one tie, the same phone as row 9, marked not strong on its own.
+   - Then say: "555-010-0148 is a shared switchboard number, leave it out." Expect 2 duplicate groups, 2 strong and 0 to review.
 5. **Health check.** Run `/revops:crm-health-check` on `contacts.csv` and `routed-leads.csv` with `routing-rules.json`. Expect 155 of 200 clean cells in the contacts file, and 12 of 30 leads with a routing problem.
 
 For the full run, ask for `/revops:weekly-revops-review` with the date 2026-12-15 and the period end 2026-12-31. The forecast part uses `forecast.csv` and should report 8 of 15 commit and best case deals with a problem.
@@ -205,7 +210,7 @@ This is one of seven open source tools in the same series. Each one is free, has
 | [Rev Share and Payout Calculator](https://seankhenry.com/tools/rev-share-payout-calculator) | Partner payouts, tiers, holds and statements from one file. Runs in the browser. | [Source](https://github.com/shenrydev/rev-share-payout-calculator) |
 | [Dedupe CLI](https://seankhenry.com/tools/dedupe-cli) | The duplicate finder as a terminal command, with merge plans and cleaned files. | [Source](https://github.com/shenrydev/Dedupe-CLI) |
 | [GTM Agent Skills](https://seankhenry.com/tools/gtm-agent-skills) | Ten skills that teach a coding agent common RevOps jobs. | [Source](https://github.com/shenrydev/gtm-agent-skills) |
-| [GTM MCP Server](https://seankhenry.com/tools/gtm-mcp-server) | A read-only local MCP server with ten tools for CRM exports. | [Source](https://github.com/shenrydev/GTMMCPserver) |
+| [GTM MCP Server](https://seankhenry.com/tools/gtm-mcp-server) | A read-only local MCP server with eleven tools for CRM exports. | [Source](https://github.com/shenrydev/GTMMCPserver) |
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 

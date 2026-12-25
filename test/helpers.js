@@ -39,7 +39,7 @@ const SCRIPTS = {
 const TEXT_ONLY = ["cold-email-review", "crm-dedupe"];
 const PLUGIN_ONLY = ["crm-health-check", "explain-my-export", "weekly-revops-review"];
 const SKILLS = Object.keys(SCRIPTS).concat(TEXT_ONLY, PLUGIN_ONLY).sort();
-const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health"];
+const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match"];
 
 // The front matter of a Markdown file as [key, value] pairs, and the body after it.
 function frontMatter(text) {

@@ -38,6 +38,8 @@ Call `find_duplicates` on each file of accounts, contacts or leads.
 
 - Read "Matching on" first. Fix a wrong column with the column arguments, or turn one off with `"none"`.
 - Strong match: shares an email, or two different kinds of signal. Needs review: shares one thing only.
+- If the user names a value that many unrelated records share, such as a shared switchboard number, a shared mailbox or a parent company domain, pass it in `ignore_values` and run again. Only list a value the user named, and say in the report which values were left out.
+- If the user asks why two records were grouped, call `explain_match` with `file` and `row`, and the same matching arguments. The row numbers are the ones `find_duplicates` prints.
 - This plugin does not merge or remove anything. See `/revops:crm-dedupe` for what to tell a user who wants a cleaned file.
 
 ## Step 4: routing
@@ -58,7 +60,7 @@ One report, short, in this order:
 
 1. **Files checked**: each file with its row count. Then what was skipped and why.
 2. **Column health**: clean cells of total for each file, and the two or three least clean columns with their counts.
-3. **Duplicates**: records, groups, strong and to review, for each file.
+3. **Duplicates**: records, groups, strong and to review, for each file. Name any values left out with `ignore_values`.
 4. **Routing**: leads with a problem of total, and the split by problem. Or "not checked" with the reason.
 5. **Top fixes**: at most five, most records affected first. Each one names the file, the column or group, the count, and who would normally own the fix.
 
