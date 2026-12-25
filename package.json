@@ -1,6 +1,6 @@
 {
   "name": "revops-plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A plugin for Claude Code with thirteen RevOps skills, one analyst agent and a read-only local MCP server for CRM exports. No dependencies, no hooks, no network code.",
   "private": true,
   "license": "MIT",

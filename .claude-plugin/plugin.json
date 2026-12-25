@@ -1,7 +1,7 @@
 {
   "name": "revops",
   "displayName": "RevOps",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Thirteen RevOps skills, one analyst agent and a read-only local MCP server for CRM exports: pipeline hygiene, forecast checks, speed to lead, lead routing, account scoring, UTM checks, duplicates and data health. Everything is bundled. No dependencies, no hooks, no network code.",
   "author": {
     "name": "Sean Henry",
