@@ -47,8 +47,8 @@ test("the marketplace lists this one plugin from this folder", () => {
   assert.ok(entry.description.length > 40);
 });
 
-test("only the two manifests live in the .claude-plugin folder", () => {
-  assert.deepEqual(h.filesUnder(".claude-plugin"), [".claude-plugin/marketplace.json", ".claude-plugin/plugin.json"]);
+test("only the two manifests and the icon live in the .claude-plugin folder", () => {
+  assert.deepEqual(h.filesUnder(".claude-plugin"), [".claude-plugin/icon.png", ".claude-plugin/marketplace.json", ".claude-plugin/plugin.json"]);
 });
 
 test("the version is the same in every place it is written", () => {

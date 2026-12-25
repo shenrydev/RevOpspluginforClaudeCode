@@ -7,7 +7,11 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const h = require("./helpers.js");
 
-const all = h.filesUnder("");
+// The listing icon is the one file that is not text. It is set aside here and
+// held to its own test below, by its exact bytes.
+const ICON = ".claude-plugin/icon.png";
+const everyFile = h.filesUnder("");
+const all = everyFile.filter((file) => file !== ICON);
 // Shipped code: what a skill, a tool or the agent can cause to run.
 const serverCode = all.filter((file) => /^server\/(bin|lib)\/.*\.js$/.test(file));
 const scriptCode = all.filter((file) => /^skills\/[^/]+\/scripts\/.*\.js$/.test(file));
@@ -54,6 +58,20 @@ test("the only files are plain text of a few known kinds", () => {
   assert.deepEqual(all.filter((file) => file.endsWith(".js") && !file.startsWith("test/")).sort(), shipped.slice().sort());
   assert.equal(serverCode.length, 17);
   assert.equal(scriptCode.length, 24);
+});
+
+test("the icon is the only file that is not text, and it is the picture it should be", () => {
+  assert.deepEqual(everyFile.filter((file) => !all.includes(file)), [ICON]);
+  const bytes = fs.readFileSync(path.join(h.root, ".claude-plugin", "icon.png"));
+  // A PNG starts with these eight bytes, and its first block gives the size.
+  assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(bytes.subarray(12, 16).toString("latin1"), "IHDR");
+  assert.equal(bytes.readUInt32BE(16), 512);
+  assert.equal(bytes.readUInt32BE(20), 512);
+  assert.ok(bytes.length < 300 * 1024, `the icon is ${bytes.length} bytes`);
+  // Nothing may follow the end of the picture.
+  assert.equal(bytes.subarray(bytes.length - 12).toString("hex"), "0000000049454e44ae426082");
+  assert.equal(require("node:crypto").createHash("sha256").update(bytes).digest("hex"), "873a8747d47c16cbe1184c58a97d837c544fcc4638987709be6ae58617a27fb1");
 });
 
 test("no file hides a long encoded string or code built from text", () => {

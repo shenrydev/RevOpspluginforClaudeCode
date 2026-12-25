@@ -1,2 +1,4 @@
 # Keep line endings the same on every system, so the skill files, the server and the samples read the same everywhere.
 * text=auto eol=lf
+# The icon is a picture and is never converted.
+*.png binary
