@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.2.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.3.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const c = require("../../server/lib/common.js");

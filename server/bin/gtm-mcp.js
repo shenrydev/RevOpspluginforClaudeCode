@@ -28,7 +28,7 @@ Options:
 Protocol versions: ${SUPPORTED_VERSIONS.join(", ")}.
 Tools: list_files, preview_file, pipeline_hygiene, speed_to_lead,
 score_accounts, audit_utms, find_duplicates, audit_lead_routing,
-check_forecast, data_health.`;
+check_forecast, data_health, explain_match.`;
 
 // Diagnostics go to standard error. Standard output is for the protocol.
 const log = (line) => process.stderr.write(`gtm-mcp: ${line}\n`);

@@ -1,4 +1,4 @@
-// The ten tools: what each one is called, what arguments it takes, and
+// The eleven tools: what each one is called, what arguments it takes, and
 // the function that runs it. Every tool only reads. A tool gets the root
 // folder object from files.js and its checked arguments, and returns
 // { lines, data }: a short text summary and the same numbers as an object.
@@ -32,6 +32,53 @@ const limit = (what, standard, most) => ({ type: "integer", minimum: 0, maximum:
 const schema = (properties, required) => ({ type: "object", properties, required, additionalProperties: false });
 
 const DELIMITER_NAMES = { ",": "comma", ";": "semicolon", "\t": "tab", "|": "pipe" };
+
+// The matching arguments find_duplicates and explain_match share, so the
+// same arguments always describe the same comparison.
+const MATCH_ARGUMENTS = {
+  close_names: { type: "boolean", description: "Also link names that are spelled almost the same. Default false." },
+  email_domains: { type: "boolean", description: "Also link records whose emails share a company domain. Default false, because in a list of people it groups colleagues." },
+  max_shared: { type: "integer", minimum: 2, maximum: 100000, description: "A value on more records than this is treated as too common to mean a duplicate. Default 25." },
+  ignore_values: {
+    type: "array",
+    items: { type: "string", minLength: 1, maxLength: dedupe.MAX_IGNORE_LENGTH },
+    minItems: 1,
+    maxItems: dedupe.MAX_IGNORE_VALUES,
+    description: `Values that must never link records, such as a switchboard number or a shared mailbox. At most ${dedupe.MAX_IGNORE_VALUES} values of at most ${dedupe.MAX_IGNORE_LENGTH} characters. Each is cleaned the way its column is: an email address is only an email, digits and phone punctuation are a phone number, and anything else is tried as a website, a name and a street address. A listed website also stops its email domain from linking.`,
+  },
+  name_column: column("the account or company name"),
+  website_column: column("the website"),
+  email_column: column("the email"),
+  phone_column: column("the phone number"),
+  first_name_column: column("a person's first name"),
+  last_name_column: column("a person's last name"),
+  company_column: column("a person's company"),
+  address_column: column("the street address"),
+  city_column: column("the city"),
+  postal_column: column("the postal code"),
+};
+
+// The options dedupe.analyse takes, from checked arguments.
+function matchChoices(args) {
+  return {
+    closeNames: args.close_names,
+    emailDomains: args.email_domains,
+    maxShared: args.max_shared,
+    ignoreValues: args.ignore_values,
+    columns: {
+      name: args.name_column,
+      website: args.website_column,
+      email: args.email_column,
+      phone: args.phone_column,
+      firstName: args.first_name_column,
+      lastName: args.last_name_column,
+      company: args.company_column,
+      address: args.address_column,
+      city: args.city_column,
+      postal: args.postal_column,
+    },
+  };
+}
 
 const TOOLS = [
   {
@@ -211,46 +258,11 @@ const TOOLS = [
   {
     name: "find_duplicates",
     title: "Find duplicates",
-    description: `Finds likely duplicate records in an export of accounts, contacts or leads. Records that share an email, website, phone, name, person or address form a group. Reports counts and the first groups with the reason each one matched. It does not merge or change anything. ${UNTRUSTED}`,
-    inputSchema: schema(
-      {
-        file: FILE,
-        limit: limit("Groups to list.", 10, 50),
-        close_names: { type: "boolean", description: "Also link names that are spelled almost the same. Default false." },
-        email_domains: { type: "boolean", description: "Also link records whose emails share a company domain. Default false, because in a list of people it groups colleagues." },
-        max_shared: { type: "integer", minimum: 2, maximum: 100000, description: "A value on more records than this is treated as too common to mean a duplicate. Default 25." },
-        name_column: column("the account or company name"),
-        website_column: column("the website"),
-        email_column: column("the email"),
-        phone_column: column("the phone number"),
-        first_name_column: column("a person's first name"),
-        last_name_column: column("a person's last name"),
-        company_column: column("a person's company"),
-        address_column: column("the street address"),
-        city_column: column("the city"),
-        postal_column: column("the postal code"),
-      },
-      ["file"],
-    ),
+    description: `Finds likely duplicate records in an export of accounts, contacts or leads. Records that share an email, website, phone, name, person or address form a group. Reports counts and the first groups with the reason each one matched. ignore_values names values that must never link records, such as a switchboard number. It does not merge or change anything. ${UNTRUSTED}`,
+    inputSchema: schema(Object.assign({ file: FILE, limit: limit("Groups to list.", 10, 50) }, MATCH_ARGUMENTS), ["file"]),
     run(root, args) {
       const table = root.loadTable(args.file);
-      const result = dedupe.analyse(table, {
-        closeNames: args.close_names,
-        emailDomains: args.email_domains,
-        maxShared: args.max_shared,
-        columns: {
-          name: args.name_column,
-          website: args.website_column,
-          email: args.email_column,
-          phone: args.phone_column,
-          firstName: args.first_name_column,
-          lastName: args.last_name_column,
-          company: args.company_column,
-          address: args.address_column,
-          city: args.city_column,
-          postal: args.postal_column,
-        },
-      });
+      const result = dedupe.analyse(table, matchChoices(args));
       return dedupe.report(table.shown, table, result, args.limit === undefined ? 10 : args.limit);
     },
   },
@@ -355,6 +367,17 @@ const TOOLS = [
       const table = root.loadTable(args.file);
       const result = health.analyse(table, { placeholders: args.placeholders, emailColumns: args.email_columns, phoneColumns: args.phone_columns });
       return health.report(table.shown, result, args.limit === undefined ? 20 : args.limit);
+    },
+  },
+  {
+    name: "explain_match",
+    title: "Explain a match",
+    description: `Explains why one record is, or is not, in a duplicate group: the cleaned values it is matched on, the rows it is tied to and on which values, and whether each tie is strong on its own. Takes the same matching arguments as find_duplicates, so give the same ones to explain a group that tool reported. It does not merge or change anything. ${UNTRUSTED}`,
+    inputSchema: schema(Object.assign({ file: FILE, row: { type: "integer", minimum: 2, maximum: 1000000, description: "The record to explain, by its row in the file. Row 1 holds the column names, so the first record is row 2. find_duplicates reports these row numbers." } }, MATCH_ARGUMENTS), ["file", "row"]),
+    run(root, args) {
+      const table = root.loadTable(args.file);
+      const result = dedupe.analyse(table, matchChoices(args));
+      return dedupe.reportExplain(table.shown, table, result, dedupe.explain(table, result, args.row));
     },
   },
 ];

@@ -1,6 +1,6 @@
 {
   "name": "gtm-mcp-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A read-only MCP server for go-to-market operations files: pipeline hygiene, speed to lead, account scoring, UTM checks, duplicate finding, lead routing audits, forecast record checks and column health on CSV exports in one folder. No dependencies, no network code, writes nothing.",
   "private": false,
   "license": "MIT",
