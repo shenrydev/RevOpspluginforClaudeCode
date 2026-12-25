@@ -206,7 +206,7 @@ test("the documents carry no sales language, no markup and only the links they s
     assert.doesNotMatch(text, new RegExp(["hire" + " me", "book a" + " call", "schedule a" + " demo", "pricing" + " plan", "free" + " trial", "contact" + " sales", "spon" + "sor", "don" + "ate"].join("|"), "i"), file);
     assert.doesNotMatch(text, /<script|<img|<iframe|<a /i, file);
   });
-  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli)$|seankhenry\.com\/tools\/revops-plugin$)/;
+  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin)$)/;
   ["README.md", "SECURITY.md", "CHANGELOG.md"].forEach((file) => (h.read(file).match(/https?:\/\/[^\s)>\]`]+/g) || []).forEach((link) => assert.match(link, allowed, `${file}: ${link}`)));
 });
 
@@ -227,9 +227,9 @@ test("the security document makes each promise the tests hold, and names how to 
   });
 });
 
-test("the test workflow is read only, pinned to a commit, and runs three systems on two Node versions", () => {
+test("the test workflow is read only, pinned to a commit, and runs two systems on two Node versions", () => {
   const workflow = h.read(".github/workflows/test.yml");
-  assert.deepEqual(h.filesUnder(".github"), [".github/dependabot.yml", ".github/workflows/test.yml"]);
+  assert.deepEqual(h.filesUnder(".github"), [".github/ISSUE_TEMPLATE/bug_report.md", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/feature_request.md", ".github/dependabot.yml", ".github/workflows/test.yml"]);
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /os: \[ubuntu-latest, windows-latest\]/);
