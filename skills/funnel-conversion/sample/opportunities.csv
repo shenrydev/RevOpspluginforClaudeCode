@@ -1,0 +1,41 @@
+Opportunity ID,Opportunity Name,Account,Stage,Stage Before Lost,Amount,Created Date,Close Date,Owner
+O-5001,Amberwick Freight new logo,Amberwick Freight,Qualification,,8000,2026-07-06,2027-01-15,Juniper Vale
+O-5002,Birchfall Outfitters expansion,Birchfall Outfitters,Proposal,,11700,2026-07-17,2027-01-22,Otto Fenwick
+O-5003,Cinderbrook Nurseries renewal,Cinderbrook Nurseries,Closed Lost,Proposal,15400,2026-07-28,2026-09-16,Marisol Quince
+O-5004,Dovecote Foundry pilot,Dovecote Foundry,Discovery,,19100,2026-08-08,2027-02-05,Bram Thistle
+O-5005,Elmstead Tool Hire new logo,Elmstead Tool Hire,Closed Lost,Qualification,22800,2026-08-19,2026-11-03,Pip Larkin
+O-5006,Foxglove Dairy expansion,Foxglove Dairy,Qualification,,26500,2026-08-30,2027-02-19,Juniper Vale
+O-5007,Greywater Hardware renewal,Greywater Hardware,Closed Won,,30200,2026-09-10,2026-10-22,Otto Fenwick
+O-5008,Harrowgate Clinics pilot,Harrowgate Clinics,On Hold,,33900,2026-09-21,2027-03-05,Marisol Quince
+O-5009,Ironbark Packaging new logo,Ironbark Packaging,Proposal,,37600,2026-10-02,2027-03-12,Bram Thistle
+O-5010,Juniper Hollow Veterinary Group expansion,Juniper Hollow Veterinary Group,Closed Lost,Proposal,41300,2026-10-13,2027-01-02,Pip Larkin
+O-5011,Kestrel Print Works renewal,Kestrel Print Works,Discovery,,45000,2026-10-24,2027-01-25,Juniper Vale
+O-5012,Larkspur Marine Supply pilot,Larkspur Marine Supply,Closed Lost,Qualification,48700,2026-07-07,2026-08-23,Otto Fenwick
+O-5013,Mossbank Cold Storage new logo,Mossbank Cold Storage,Qualification,,52400,2026-07-18,2027-02-08,Marisol Quince
+O-5014,Northmere Cabinetry expansion,Northmere Cabinetry,Closed Won,,56100,2026-07-29,2026-10-10,Bram Thistle
+O-5015,Oakhaven Bakery renewal,Oakhaven Bakery,Closed Lost,,59800,2026-08-09,2026-09-04,Pip Larkin
+O-5016,Pinecrest Textiles pilot,Pinecrest Textiles,Proposal,,11500,2026-08-20,2027-03-01,Juniper Vale
+O-5017,Quillon Optics new logo,Quillon Optics,Closed Lost,Discovery,15200,2026-08-31,2026-10-22,Otto Fenwick
+O-5018,Redfern Looms expansion,Redfern Looms,Discovery,,18900,2026-09-11,2027-03-15,Marisol Quince
+O-5019,Stonebridge Logistics renewal,Stonebridge Logistics,Closed Lost,Qualification,22600,2026-09-22,2026-12-09,Bram Thistle
+O-5020,Thornfield Brewing pilot,Thornfield Brewing,Qualification,,26300,2026-10-03,2027-01-28,Pip Larkin
+O-5021,Underhill Roofing new logo,Underhill Roofing,Closed Won,,30000,2026-10-14,2026-11-27,Juniper Vale
+O-5022,Vellum Freight expansion,Vellum Freight,Closed Lost,,33700,2026-10-25,2026-12-21,Otto Fenwick
+O-5023,Westmarch Outfitters renewal,Westmarch Outfitters,Proposal,,37400,2026-07-08,2027-02-18,Marisol Quince
+O-5024,Yarrow Nurseries pilot,Yarrow Nurseries,Closed Lost,Discovery,41100,2026-07-19,2026-10-10,Bram Thistle
+O-5025,Zephyr Foundry new logo,Zephyr Foundry,Discovery,,44800,2026-07-30,2027-03-04,Pip Larkin
+O-5026,Alderbrook Tool Hire expansion,Alderbrook Tool Hire,Closed Lost,Qualification,48500,2026-08-10,2026-09-28,Juniper Vale
+O-5027,Briarwood Dairy renewal,Briarwood Dairy,Qualification,,52200,2026-08-21,2027-01-17,Otto Fenwick
+O-5028,Coldwater Hardware pilot,Coldwater Hardware,Negotiation,,55900,2026-09-01,2027-01-24,Marisol Quince
+O-5029,Driftwood Clinics new logo,Driftwood Clinics,Closed Lost,Negotiation,59600,2026-09-12,2026-10-10,Bram Thistle
+O-5030,Eastlake Packaging expansion,Eastlake Packaging,Proposal,,11300,2026-09-23,2027-02-07,Pip Larkin
+O-5031,Fallowfield Veterinary Group renewal,Fallowfield Veterinary Group,Closed Lost,Discovery,15000,2026-10-04,2026-11-27,Juniper Vale
+O-5032,Glenmoor Print Works pilot,Glenmoor Print Works,Discovery,,18700,2026-10-15,2027-02-21,Otto Fenwick
+O-5033,Hazelmere Marine Supply new logo,Hazelmere Marine Supply,Closed Won,,22400,2026-10-26,2027-01-14,Marisol Quince
+O-5034,Inglenook Cold Storage expansion,Inglenook Cold Storage,Qualification,,26100,2026-07-09,2027-03-07,Bram Thistle
+O-5035,Kingsmead Cabinetry renewal,Kingsmead Cabinetry,Negotiation,,29800,2026-07-20,2027-03-14,Pip Larkin
+O-5036,Lowfield Bakery pilot,Lowfield Bakery,Closed Lost,Negotiation,33500,2026-07-31,2026-09-28,Juniper Vale
+O-5037,Marlowe Textiles new logo,Marlowe Textiles,Discovery,,37200,2026-08-11,2027-01-27,Otto Fenwick
+O-5038,Netherby Optics expansion,Netherby Optics,Closed Lost,Qualification,40900,2026-08-22,2026-09-16,Marisol Quince
+O-5039,Orchard Lane Looms renewal,Orchard Lane Looms,Qualification,,44600,2026-09-02,2027-02-10,Bram Thistle
+O-5040,Pebblestone Logistics pilot,Pebblestone Logistics,Closed Won,,48300,2026-09-13,2026-11-03,Pip Larkin

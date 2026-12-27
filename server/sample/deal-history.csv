@@ -1,0 +1,49 @@
+Opportunity ID,Opportunity Name,Segment,Stage,Furthest Stage,Created Date,Close Date,Result,Amount,Owner
+O-9001,Copperleaf Freight,SMB,Qualification,Qualification,2026-07-16,2027-02-22,Open,7000,Marisol Quince
+O-9002,Tidewater Looms,Mid-Market,Closed Lost,Qualification,2026-01-20,2026-03-13,Lost,38000,Marisol Quince
+O-9003,Bluefin Cabinetry,SMB,Qualification,Qualification,2026-05-02,2027-02-24,Open,16000,Bram Thistle
+O-9004,Saltmarsh Veterinary Group,SMB,Closed Won,Negotiation,2026-07-03,2026-07-23,Won,9000,Otto Fenwick
+O-9005,Larkspur Print Works,SMB,Closed Won,Negotiation,2026-01-14,2026-02-15,Won,19000,Bram Thistle
+O-9006,Quillfeather Schools,Mid-Market,Closed Won,Negotiation,2026-06-30,2026-08-14,Won,32000,Bram Thistle
+O-9007,Embergate Kitchens,SMB,Closed Lost,Qualification,2026-10-23,2026-11-08,Lost,15000,Marisol Quince
+O-9008,Pennywhistle Toys,SMB,Closed Won,Negotiation,2026-07-20,2026-08-22,Won,12000,Juniper Vale
+O-9009,Hollowbrook Dairy Co-op,SMB,Closed Won,Negotiation,2026-04-13,2026-05-09,Won,12000,Otto Fenwick
+O-9010,Fernhollow Outfitters,Enterprise,Qualification,Qualification,2026-01-26,2027-02-03,Open,96000,Bram Thistle
+O-9011,Windlass Marine Parts,Mid-Market,Closed Lost,Discovery,2026-10-14,2026-12-04,Lost,31000,Marisol Quince
+O-9012,Thimbleberry Cafe Group,SMB,Qualification,Qualification,2026-09-28,2027-02-27,Open,9000,Bram Thistle
+O-9013,Garnet Row Dental,Enterprise,Closed Won,Negotiation,2026-02-14,2026-08-15,Won,120000,Marisol Quince
+O-9014,Mossgiel Hardware,SMB,Closed Won,Negotiation,2026-02-04,2026-03-10,Won,14000,Bram Thistle
+O-9015,Driftwood Hostels,SMB,Closed Lost,Discovery,2026-02-03,2026-03-09,Lost,15000,Otto Fenwick
+O-9016,Ashgrove Tutors,Mid-Market,Closed Lost,Discovery,2026-09-29,2026-09-26,Lost,48000,Marisol Quince
+O-9017,Kettlecreek Brewing,SMB,Closed Lost,Discovery,2026-08-01,2026-08-15,Lost,11000,Juniper Vale
+O-9018,Plumtree Opticians,Mid-Market,Closed Lost,Proposal,2026-06-19,2026-08-29,Lost,39000,Bram Thistle
+O-9019,Marrowfield Joinery,Mid-Market,Closed Won,Negotiation,2026-02-17,2026-02-08,Won,31000,Otto Fenwick
+O-9020,Oxbow Lantern Works,Mid-Market,Discovery,Discovery,2026-10-17,2027-03-02,Open,45000,Juniper Vale
+O-9021,Sorrelbank Nurseries,SMB,Closed Won,Negotiation,2026-01-23,2026-02-26,Won,12000,Juniper Vale
+O-9022,Brackenridge Cycles,Mid-Market,Closed Won,Negotiation,2026-02-21,2026-04-20,Won,44000,Otto Fenwick
+O-9023,Tansy Vale Apiaries,Enterprise,Closed Won,Negotiation,2026-07-06,2026-11-07,Won,113000,Otto Fenwick
+O-9024,Foxglove Print Shop,SMB,Discovery,Discovery,2026-03-27,2027-01-29,Open,12000,Otto Fenwick
+O-9025,Maplewick Storage,Mid-Market,Closed Won,Negotiation,2026-02-13,2026-03-31,Won,45000,Otto Fenwick
+O-9026,Cinderford Glassworks,SMB,Closed Lost,Proposal,2026-03-26,2026-05-03,Lost,11000,Marisol Quince
+O-9027,Wrenfield Bakery Supply,SMB,Discovery,Discovery,2026-03-20,2027-01-11,Open,15000,Juniper Vale
+O-9028,Hazelmere Surveyors,Enterprise,Closed Won,Negotiation,2026-04-03,2026-07-25,Won,76000,Juniper Vale
+O-9029,Stonechat Logistics,Mid-Market,Discovery,Discovery,2026-04-16,2027-01-20,Open,45000,Otto Fenwick
+O-9030,Yarrowby Textiles,SMB,Closed Won,Negotiation,2026-03-23,2026-04-22,Won,6000,Juniper Vale
+O-9031,Elderbrook Clinics,SMB,Closed Won,Negotiation,2026-01-16,soon,Won,10000,Otto Fenwick
+O-9032,Peregrine Pallets,Enterprise,Closed Lost,Proposal,2026-10-22,2026-12-18,Lost,106000,Otto Fenwick
+O-9033,Lindenshaw Estates,SMB,Closed Lost,Negotiation,2026-04-04,2026-04-25,Lost,11000,Juniper Vale
+O-9034,Quarrybank Tools,Enterprise,Closed Won,Negotiation,2026-02-09,2026-07-31,Won,133000,Otto Fenwick
+O-9035,Nettlecombe Farms,SMB,Proposal,Proposal,2026-09-25,2027-02-25,Open,6000,Otto Fenwick
+O-9036,Alderwick Motors,SMB,Closed Won,Negotiation,2026-03-05,2026-03-25,Won,12000,Marisol Quince
+O-9037,Burdock Lane Florists,Mid-Market,Closed Won,Negotiation,2026-03-22,2026-06-02,Won,25000,Bram Thistle
+O-9038,Skylark Signage,SMB,Proposal,Proposal,2026-06-14,2027-02-08,Open,10000,Otto Fenwick
+O-9039,Thornapple Books,SMB,Closed Lost,Negotiation,2026-10-16,2026-11-16,Lost,17000,Otto Fenwick
+O-9040,Juniper Reach Fitness,Enterprise,Closed Won,Negotiation,2026-07-10,2026-11-04,Won,110000,Bram Thistle
+O-9041,Otterburn Paints,SMB,Proposal,Proposal,2026-06-30,2027-02-02,Open,9000,Otto Fenwick
+O-9042,Rushmere Packaging,Mid-Market,Closed Lost,,2026-03-31,2026-07-17,Lost,45000,Otto Fenwick
+O-9043,Clovercroft Dairy,Enterprise,Negotiation,Negotiation,2026-08-14,2027-03-06,Open,131000,Otto Fenwick
+O-9044,Fellside Roofing,Mid-Market,Negotiation,Negotiation,2026-10-12,2027-01-29,Open,36000,Otto Fenwick
+O-9045,Greylag Couriers,Mid-Market,Closed Lost,Unknown,2026-04-11,2026-06-05,Lost,44000,Marisol Quince
+O-9046,Heronsgate Catering,Enterprise,Closed Lost,Discovery,2026-08-21,2026-12-22,Lost,99000,Otto Fenwick
+O-9047,Ivybridge Staffing,Mid-Market,Closed Won,Negotiation,2026-01-20,2026-03-11,Won,47000,Bram Thistle
+O-9048,Kestrel Point Marina,Mid-Market,Discovery,Discovery,2026-01-16,2027-01-11,Open,31000,Bram Thistle

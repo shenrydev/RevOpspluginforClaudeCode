@@ -1,4 +1,4 @@
-// The eleven tools: what each one is called, what arguments it takes, and
+// The thirteen tools: what each one is called, what arguments it takes, and
 // the function that runs it. Every tool only reads. A tool gets the root
 // folder object from files.js and its checked arguments, and returns
 // { lines, data }: a short text summary and the same numbers as an object.
@@ -14,6 +14,8 @@ const dedupe = require("./dedupe.js");
 const routing = require("./routing.js");
 const forecast = require("./forecast.js");
 const health = require("./health.js");
+const funnel = require("./funnel.js");
+const cycle = require("./cycle.js");
 
 const MAX_RESULT_CHARS = 24000;
 const PREVIEW_COLUMNS = 30;
@@ -378,6 +380,56 @@ const TOOLS = [
       const table = root.loadTable(args.file);
       const result = dedupe.analyse(table, matchChoices(args));
       return dedupe.reportExplain(table.shown, table, result, dedupe.explain(table, result, args.row));
+    },
+  },
+  {
+    name: "funnel_conversion",
+    title: "Funnel conversion",
+    description: `Counts how many records reached each stage in an export of opportunities, and the share that went on from each stage to the next, using the stage order you give. Marks a rate that starts from too few records to trust, and lists the records it could not place, such as lost deals with no furthest stage. It predicts nothing. ${UNTRUSTED}`,
+    inputSchema: schema(
+      {
+        file: FILE,
+        stages: { type: "array", items: { type: "string", minLength: 1, maxLength: 100 }, minItems: 2, maxItems: 50, description: "Your stages in order, earliest first, ending with the stage that means won. Required. A record in a stage has reached every stage before it." },
+        min_records: { type: "integer", minimum: 1, maximum: 100000, description: `A rate that starts from fewer records than this is marked as too few to trust. Default ${funnel.MIN_RECORDS}.` },
+        stage_column: column("the stage"),
+        furthest_stage_column: column("the furthest stage a record reached, used when its own stage is not in the order, as with a lost deal"),
+      },
+      ["file", "stages"],
+    ),
+    run(root, args) {
+      const table = root.loadTable(args.file);
+      const result = funnel.analyse(table, { stages: args.stages, minRecords: args.min_records, columns: { stage: args.stage_column, furthest: args.furthest_stage_column } });
+      return funnel.report(table.shown, table, result);
+    },
+  },
+  {
+    name: "sales_cycle",
+    title: "Sales cycle",
+    description: `Measures how long closed deals took in an export of opportunities: the median and 90th percentile days from the created date to the close date, for won and lost deals, overall and by one column such as segment. Rows whose close date is before the created date are counted and left out. It predicts nothing. ${UNTRUSTED}`,
+    inputSchema: schema(
+      {
+        file: FILE,
+        segment_column: { type: "string", minLength: 1, maxLength: 200, description: "A column to break the numbers down by, such as Segment or Owner: its header or its position (1 is the first column). Default: no breakdown. It is never guessed." },
+        won_values: names("Result values that mean won. Default: won, closed won, win.", 20),
+        lost_values: names("Result values that mean lost. Default: lost, closed lost, loss.", 20),
+        day_first: DAY_FIRST,
+        limit: limit("Segments to list.", 20, 50),
+        created_column: column("the date the deal was created"),
+        closed_column: column("the date the deal closed"),
+        result_column: column("the result, won or lost. A stage column works when its closed stages say won or lost"),
+      },
+      ["file"],
+    ),
+    run(root, args) {
+      const table = root.loadTable(args.file);
+      const result = cycle.analyse(table, {
+        segment: args.segment_column,
+        wonValues: args.won_values,
+        lostValues: args.lost_values,
+        dayFirst: args.day_first,
+        columns: { created: args.created_column, closed: args.closed_column, result: args.result_column },
+      });
+      return cycle.report(table.shown, table, result, args.limit === undefined ? 20 : args.limit);
     },
   },
 ];

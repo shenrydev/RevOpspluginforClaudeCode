@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.3.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.4.0. Only the paths differ.
 // The real program, started as a client would start it and driven over its
 // standard streams.
 const test = require("node:test");
@@ -49,10 +49,10 @@ test("a full handshake session: initialize, initialized, ping, tools/list, tools
   assert.equal(result.lines.length, 4);
   assert.equal(init.id, 1);
   assert.equal(init.result.protocolVersion, "2025-11-25");
-  assert.deepEqual(init.result.serverInfo, { name: "gtm-mcp-server", title: "GTM MCP Server", version: "0.3.0" });
+  assert.deepEqual(init.result.serverInfo, { name: "gtm-mcp-server", title: "GTM MCP Server", version: "0.4.0" });
   assert.deepEqual(init.result.capabilities, { tools: { listChanged: false } });
   assert.deepEqual(ping, { jsonrpc: "2.0", id: 2, result: {} });
-  assert.equal(list.result.tools.length, 11);
+  assert.equal(list.result.tools.length, 13);
   assert.equal(call.result.isError, false);
   assert.match(call.result.content[0].text, /Open deals with a problem: 8 of 15 \(53\.3%\)/);
   assert.equal(call.result.structuredContent.flagged, 8);
@@ -69,7 +69,7 @@ test("a stateless session: discover, tools/list and tools/call with no handshake
   const [discover, list, call, version] = replies(result);
   assert.deepEqual(discover.result.supportedVersions, ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]);
   assert.equal(discover.result.resultType, "complete");
-  assert.equal(list.result.tools.length, 11);
+  assert.equal(list.result.tools.length, 13);
   assert.equal(call.result.resultType, "complete");
   assert.match(call.result.content[0].text, /Answered: 24 of 27 \(88\.9%\)/);
   assert.equal(version.error.code, -32022);
@@ -92,7 +92,7 @@ test("standard output carries only protocol messages, one JSON object per line",
 
 test("diagnostics go to standard error and never include file contents or the root path", async () => {
   const result = await session([INIT, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "preview_file", arguments: { file: "leads.csv", rows: 20 } } }, "garbage", { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "preview_file", arguments: { file: "../secret.csv" } } }]);
-  assert.match(result.stderr, /^gtm-mcp: ready\. Reading files under one root folder\. Version 0\.3\.0\.\n$/);
+  assert.match(result.stderr, /^gtm-mcp: ready\. Reading files under one root folder\. Version 0\.4\.0\.\n$/);
   assert.doesNotMatch(result.stderr, /Copperleaf|Juniper|L-5001|secret\.csv/);
   assert.ok(!result.stderr.includes(sampleDir));
 });
@@ -180,7 +180,7 @@ test("replies arrive while the input is still open, in the order asked", async (
     });
   assert.equal((await ask(INIT)).id, 1);
   assert.deepEqual((await ask({ jsonrpc: "2.0", id: 2, method: "ping" })).result, {});
-  assert.equal((await ask({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_files" } })).result.structuredContent.total, 8);
+  assert.equal((await ask({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_files" } })).result.structuredContent.total, 9);
   const closed = new Promise((resolve) => child.on("close", resolve));
   child.stdin.end();
   assert.equal(await closed, 0);
@@ -249,7 +249,7 @@ test("--help and --version print to standard error and exit 0, so standard outpu
   const version = spawnSync(process.execPath, [bin, "--version"], { encoding: "utf8" });
   assert.equal(version.status, 0);
   assert.equal(version.stdout, "");
-  assert.equal(version.stderr.trim(), "0.3.0");
+  assert.equal(version.stderr.trim(), "0.4.0");
 });
 
 test("the server works from any working folder and with a relative root", async (t) => {

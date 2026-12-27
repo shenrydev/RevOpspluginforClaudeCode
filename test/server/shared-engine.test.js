@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.3.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.4.0. Only the paths differ.
 // The matching engine, lib/match.js, is one file shared byte for byte with two other
 // repositories: crm-dedupe-auditor (match.js) and dedupe-cli (lib/match.js).
 // It must be changed in all three together, and this hash, which is the same

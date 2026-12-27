@@ -1,0 +1,44 @@
+Opportunity ID,Opportunity Name,Segment,Stage,Amount,Created Date,Close Date,Owner
+O-6001,Harrowgate Clinics expansion,SMB,Closed Won,6000,2026-04-06,2026-04-18,Marisol Quince
+O-6002,Ironbark Packaging renewal,Mid-Market,Closed Won,25900,2026-04-19,2026-06-02,Bram Thistle
+O-6003,Juniper Hollow Veterinary Group pilot,Enterprise,Closed Lost,93800,2026-05-02,2026-04-11,Pip Larkin
+O-6004,Kestrel Print Works new logo,SMB,Closed Lost,11700,2026-05-15,2026-06-23,Juniper Vale
+O-6005,Larkspur Marine Supply expansion,Enterprise,Closed Lost,97600,2026-05-28,2026-08-24,Otto Fenwick
+O-6006,Mossbank Cold Storage renewal,SMB,Closed Won,15500,2026-06-10,2026-07-21,Marisol Quince
+O-6007,Northmere Cabinetry pilot,Mid-Market,Closed Lost,35400,2026-06-23,2026-09-28,Bram Thistle
+O-6008,Oakhaven Bakery new logo,SMB,Closed Won,19300,2026-07-06,2026-07-28,Pip Larkin
+O-6009,Pinecrest Textiles expansion,Mid-Market,Closed Lost,24200,2026-07-19,2026-09-05,Juniper Vale
+O-6010,Quillon Optics renewal,Enterprise,Discovery,92100,2026-08-01,2027-01-29,Otto Fenwick
+O-6011,Redfern Looms pilot,Mid-Market,Closed Won,28000,2026-08-14,2026-09-24,Marisol Quince
+O-6012,Stonebridge Logistics new logo,SMB,Closed Won,11900,2026-08-27,2026-08-18,Bram Thistle
+O-6013,Thornfield Brewing expansion,SMB,Closed Lost,13800,2026-04-12,2026-05-15,Pip Larkin
+O-6014,Underhill Roofing renewal,Enterprise,Closed Won,99700,2026-04-25,2026-09-03,Juniper Vale
+O-6015,Vellum Freight pilot,SMB,Closed Won,17600,2026-05-08,2026-06-11,Otto Fenwick
+O-6016,Westmarch Outfitters new logo,Mid-Market,Closed Lost,37500,2026-05-21,2026-08-13,Marisol Quince
+O-6017,Yarrow Nurseries expansion,SMB,Closed Won,6400,2026-06-03,2026-06-24,Bram Thistle
+O-6018,Zephyr Foundry renewal,Mid-Market,Closed Won,26300,2026-06-16,2026-08-26,Pip Larkin
+O-6019,Alderbrook Tool Hire pilot,Mid-Market,Negotiation,28200,2026-06-29,2027-02-07,Juniper Vale
+O-6020,Briarwood Dairy new logo,Mid-Market,Closed Won,30100,2026-07-12,2026-08-16,Otto Fenwick
+O-6021,Coldwater Hardware expansion,Enterprise,Closed Lost,98000,2026-07-25,2027-01-17,Marisol Quince
+O-6022,Driftwood Clinics renewal,SMB,Closed Lost,15900,2026-08-07,2026-09-04,Bram Thistle
+O-6023,Eastlake Packaging pilot,Enterprise,Closed Won,101800,2026-08-20,2026-11-24,Pip Larkin
+O-6024,Fallowfield Veterinary Group new logo,SMB,Closed Won,19700,2026-09-02,2026-10-02,Juniper Vale
+O-6025,Glenmoor Print Works expansion,Mid-Market,Closed Lost,24600,2026-04-18,2026-06-27,Otto Fenwick
+O-6026,Hazelmere Marine Supply renewal,SMB,Closed Won,8500,2026-05-01,2026-05-19,Marisol Quince
+O-6027,Inglenook Cold Storage pilot,Mid-Market,Closed Won,28400,2026-05-14,2026-07-13,Bram Thistle
+O-6028,Kingsmead Cabinetry new logo,SMB,Proposal,12300,2026-05-27,2027-02-16,Pip Larkin
+O-6029,Lowfield Bakery expansion,SMB,Closed Lost,14200,2026-06-09,2026-07-31,Juniper Vale
+O-6030,Marlowe Textiles renewal,Enterprise,Closed Lost,100100,2026-06-22,2026-11-12,Otto Fenwick
+O-6031,Netherby Optics pilot,SMB,Closed Lost,18000,2026-07-05,2026-07-25,Marisol Quince
+O-6032,Orchard Lane Looms new logo,Enterprise,Closed Won,103900,2026-07-18,2026-10-04,Bram Thistle
+O-6033,Pebblestone Logistics expansion,SMB,Closed Won,6800,2026-07-31,2026-08-27,Pip Larkin
+O-6034,Ravenscar Brewing renewal,Mid-Market,Closed Lost,26700,2026-08-13,2026-10-15,Juniper Vale
+O-6035,Silverthorn Roofing pilot,SMB,Closed Won,10600,2026-08-26,2026-09-10,Otto Fenwick
+O-6036,Tamarack Freight new logo,Mid-Market,Closed Won,30500,2026-04-11,2026-06-02,Marisol Quince
+O-6037,Wrenfield Outfitters expansion,Mid-Market,Closed Won,32400,,2026-06-03,Bram Thistle
+O-6038,Amberwick Nurseries renewal,SMB,Closed Lost,16300,2026-05-07,2026-06-21,Pip Larkin
+O-6039,Birchfall Foundry pilot,Enterprise,Closed Lost,102200,2026-05-20,2026-09-17,Juniper Vale
+O-6040,Cinderbrook Tool Hire new logo,SMB,Closed Won,20100,2026-06-02,2026-07-30,Otto Fenwick
+O-6041,Dovecote Dairy expansion,Mid-Market,Closed Lost,25000,2026-06-15,2026-10-03,Marisol Quince
+O-6042,Elmstead Hardware renewal,SMB,Closed Won,8900,2026-06-28,2026-07-23,Bram Thistle
+O-6043,Foxglove Clinics pilot,Mid-Market,Closed Lost,28800,2026-07-11,2026-09-04,Pip Larkin
