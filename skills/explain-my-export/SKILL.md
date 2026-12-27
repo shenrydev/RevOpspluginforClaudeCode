@@ -37,6 +37,8 @@ Use the headers. A file can fit more than one check.
 | Stage, amount, close date, last activity, owner | Open opportunities | `/revops:pipeline-hygiene` or the `pipeline_hygiene` tool |
 | The same, plus a forecast category | A forecast export | `/revops:forecast-check` or the `check_forecast` tool |
 | Stage with won and lost deals, a loss reason, a source | Closed opportunities | `/revops:win-loss-summary` |
+| Stage with open, won and lost deals together | Opportunities, open and closed | `/revops:funnel-conversion` or the `funnel_conversion` tool. Needs the stages in order from the user. |
+| A created date, a close date, and a result or stage that says won or lost | Opportunities with their dates | `/revops:sales-cycle-length` or the `sales_cycle` tool |
 | A created time and a first response time, or response minutes | Leads with response times | `/revops:speed-to-lead-audit` or the `speed_to_lead` tool |
 | An owner and a territory, region, state or country | Routed leads | `/revops:lead-routing-audit` or the `audit_lead_routing` tool. Needs a rules file the user writes. |
 | Account name with industry, employees, country | Accounts to score | `/revops:icp-scoring` or the `score_accounts` tool. Needs a rubric the user writes. |

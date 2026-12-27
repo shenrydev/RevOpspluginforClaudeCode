@@ -56,8 +56,8 @@ test("the only files are plain text of a few known kinds", () => {
   });
   // The only JavaScript outside the tests is the server and the skill scripts.
   assert.deepEqual(all.filter((file) => file.endsWith(".js") && !file.startsWith("test/")).sort(), shipped.slice().sort());
-  assert.equal(serverCode.length, 17);
-  assert.equal(scriptCode.length, 24);
+  assert.equal(serverCode.length, 19);
+  assert.equal(scriptCode.length, 30);
 });
 
 test("the icon is the only file that is not text, and it is the picture it should be", () => {
@@ -101,7 +101,7 @@ test("the shipped code cannot reach the network, run programs, or run text as co
     /\bexec(Sync|File|FileSync)?\s*\(\s*["'`]|\bspawn(Sync)?\s*\(|\bfork\s*\(/,
     /WebAssembly|\bimport\s*\(|createRequire|process\.mainModule|module\.constructor/,
   ];
-  assert.equal(shipped.length, 41);
+  assert.equal(shipped.length, 49);
   shipped.forEach((file) => {
     const code = codeOnly(h.read(file));
     banned.forEach((pattern) => assert.doesNotMatch(code, pattern, `${file} matches ${pattern}`));
@@ -174,7 +174,7 @@ test("every copied file matches the recorded SHA-256, and nothing copied is unli
   });
   const copied = all.filter((file) => /^server\//.test(file) || /^sample\//.test(file) || /^skills\/[^/]+\/(scripts|sample)\//.test(file));
   assert.deepEqual(Object.keys(upstream.files), copied, "the list and the folders hold the same files");
-  assert.equal(copied.length, 77);
+  assert.equal(copied.length, 89);
   copied.forEach((file) => {
     const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));
     assert.ok(!bytes.includes(13), `${file} has a carriage return, so its hash would differ between systems`);
@@ -196,7 +196,7 @@ test("the shared helpers are the same in every skill, and the sample folder hold
 
 test("the sample data is made up: .example domains and 555-01 phone numbers", () => {
   const samples = all.filter((file) => /(^|\/)sample\//.test(file));
-  assert.equal(samples.length, 34);
+  assert.equal(samples.length, 38);
   samples.forEach((file) => {
     const text = h.read(file);
     (text.match(/@[a-z0-9.-]+/gi) || []).forEach((host) => assert.match(host, /\.example$/i, `${file}: ${host}`));
@@ -224,7 +224,7 @@ test("the documents carry no sales language, no markup and only the links they s
     assert.doesNotMatch(text, new RegExp(["hire" + " me", "book a" + " call", "schedule a" + " demo", "pricing" + " plan", "free" + " trial", "contact" + " sales", "spon" + "sor", "don" + "ate"].join("|"), "i"), file);
     assert.doesNotMatch(text, /<script|<img|<iframe|<a /i, file);
   });
-  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin)$)/;
+  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering)$)/;
   ["README.md", "SECURITY.md", "CHANGELOG.md"].forEach((file) => (h.read(file).match(/https?:\/\/[^\s)>\]`]+/g) || []).forEach((link) => assert.match(link, allowed, `${file}: ${link}`)));
 });
 

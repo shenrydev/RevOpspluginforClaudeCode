@@ -9,7 +9,7 @@
     {
       "name": "revops",
       "source": "./",
-      "description": "Thirteen RevOps skills, one analyst agent and a read-only local MCP server for CRM exports. Everything is bundled. No dependencies, no hooks, no network code."
+      "description": "Fifteen RevOps skills, one analyst agent and a read-only local MCP server for CRM exports. Everything is bundled. No dependencies, no hooks, no network code."
     }
   ]
 }

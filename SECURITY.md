@@ -4,9 +4,9 @@ This plugin works on CRM exports, lead lists and campaign links. That is custome
 
 There are three kinds of thing in this repository, and they carry different risks:
 
-- **The MCP server.** One Node program under `server/`, with eleven tools. What it can do is fixed by its code, and tests check it. It only reads.
-- **Scripts.** Eight small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
-- **Instructions.** Thirteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **The MCP server.** One Node program under `server/`, with thirteen tools. What it can do is fixed by its code, and tests check it. It only reads.
+- **Scripts.** Ten small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
+- **Instructions.** Fifteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the plugin does and does not contain
 
@@ -94,6 +94,7 @@ Tests in the `test` folder check these on every change, so a later edit cannot q
 - A hostile file can still make a tool or a script use a lot of memory within the limits above, or make it stop with an error. It cannot make it write, send, or run anything.
 - Nothing here checks that the data in a file is true.
 - The forecast check looks at record keeping. Its output is not a forecast.
+- The funnel conversion and sales cycle checks count records as the file holds them. A rate or a number of days is not a prediction, and a wrong stage order gives wrong rates with nothing to show it.
 
 ## Fake copies and look-alike plugins
 

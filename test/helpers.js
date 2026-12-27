@@ -25,7 +25,7 @@ function filesUnder(folder) {
   return list.sort();
 }
 
-// The ten skills copied from GTM Agent Skills and the three written for the plugin.
+// The twelve skills copied from GTM Agent Skills and the three written for the plugin.
 const SCRIPTS = {
   "pipeline-hygiene": "pipeline.js",
   "speed-to-lead-audit": "response-times.js",
@@ -35,11 +35,13 @@ const SCRIPTS = {
   "forecast-check": "forecast.js",
   "territory-balance": "balance.js",
   "win-loss-summary": "win-loss.js",
+  "funnel-conversion": "funnel.js",
+  "sales-cycle-length": "cycle.js",
 };
 const TEXT_ONLY = ["cold-email-review", "crm-dedupe"];
 const PLUGIN_ONLY = ["crm-health-check", "explain-my-export", "weekly-revops-review"];
 const SKILLS = Object.keys(SCRIPTS).concat(TEXT_ONLY, PLUGIN_ONLY).sort();
-const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match"];
+const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle"];
 
 // The front matter of a Markdown file as [key, value] pairs, and the body after it.
 function frontMatter(text) {

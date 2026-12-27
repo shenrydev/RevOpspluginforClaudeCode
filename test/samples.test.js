@@ -13,6 +13,7 @@ const sampleDir = path.join(h.root, "sample");
 const sample = (name) => path.join(sampleDir, name);
 const readme = h.read("README.md");
 const TODAY = "2026-12-15";
+const STAGES = ["Qualification", "Discovery", "Proposal", "Negotiation", "Closed Won"];
 
 function call(name, args) {
   const logged = [];
@@ -42,7 +43,7 @@ function onAnotherDay(work) {
   }
 }
 
-test("the eight skill scripts give stable numbers on the sample folder", () => {
+test("the ten skill scripts give stable numbers on the sample folder", () => {
   const runs = {
     "pipeline-hygiene": [[sample("opportunities.csv"), "--today", TODAY], [/Deals: 18 \(15 open, 3 closed\)/, /Open deals with a problem: 8 of 15 \(53\.3%\)/, /Amount on those deals: 142,500 of 317,750\.5 open/]],
     "forecast-check": [[sample("forecast.csv"), "--today", TODAY, "--period-end", "2026-12-31"], [/Deals: 22 \(20 open, 2 closed\)/, /Commit deals with a problem: 5 of 9 \(55\.6%\)/, /Best case deals with a problem: 3 of 6 \(50\.0%\)/]],
@@ -52,6 +53,8 @@ test("the eight skill scripts give stable numbers on the sample folder", () => {
     "territory-balance": [[sample("territory-accounts.csv"), "--value", "Employees", "--value", "Pipeline"], [/Accounts: 25 \(23 with an owner, 2 with none\)/, /Most to fewest: 9 to 1/]],
     "win-loss-summary": [[sample("closed-deals.csv"), "--today", TODAY, "--by", "Source"], [/Deals: 42 \(18 won, 20 lost, 2 not closed, 2 left out\)/, /Win rate by deals: 47\.4% \(18 won of 38 closed\)/]],
     "utm-audit": [[sample("links.csv")], [/Links: 17/, /Links with a problem: 12 of 17 \(70\.6%\)/]],
+    "funnel-conversion": [[sample("deal-history.csv"), "--stages", "Qualification,Discovery,Proposal,Negotiation"], [/Records: 48 \(14 open, 20 won, 14 lost, 0 left out\)/, /Qualification to won: 41\.7% \(20 won of 48 that reached Qualification\)/]],
+    "sales-cycle-length": [[sample("deal-history.csv"), "--by", "Segment"], [/Deals: 48 \(31 counted, 2 flagged, 1 left out, 14 not closed\)/, /Won +18 +45\.5 +172 +20 +182/, /Close date before created date: 2 rows/]],
   };
   assert.deepEqual(Object.keys(runs).sort(), Object.keys(h.SCRIPTS).sort());
   Object.entries(runs).forEach(([name, [argv, expected]]) => {
@@ -71,13 +74,13 @@ test("a script writes nothing unless asked: the sample folder is unchanged after
   const before = h.filesUnder("sample");
   Object.keys(h.SCRIPTS).forEach((name) => h.runScript(name, ["--help"]));
   assert.deepEqual(h.filesUnder("sample"), before);
-  assert.equal(before.length, 12);
+  assert.equal(before.length, 13);
 });
 
-test("the eleven tools give stable numbers on the sample folder", () => {
+test("the thirteen tools give stable numbers on the sample folder", () => {
   const listed = call("list_files", {});
-  assert.match(listed, /Data files: 10 \(\.csv, \.tsv and \.txt\)/);
-  ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
+  assert.match(listed, /Data files: 11 \(\.csv, \.tsv and \.txt\)/);
+  ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
   assert.ok(!listed.includes("rubric.json"));
 
   const preview = call("preview_file", { file: "opportunities.csv", rows: 2 });
@@ -124,6 +127,41 @@ test("the eleven tools give stable numbers on the sample folder", () => {
   const explained = call("explain_match", { file: "crm-accounts.csv", row: 4 });
   assert.match(explained, /Group 1\. Strong match\. 2 records, on rows 2, 4\./);
   assert.match(explained, /Same website: copperleaf\.example/);
+
+  const funnel = call("funnel_conversion", { file: "deal-history.csv", stages: STAGES });
+  assert.match(funnel, /Records: 48 \(46 placed in the stage order, 2 left out\)/);
+  assert.match(funnel, /First stage to last stage: 20 of 46 \(43\.5%\)/);
+  assert.match(funnel, /Negotiation +24 +20 +83\.3% +too few to trust/);
+
+  const cycle = call("sales_cycle", { file: "deal-history.csv", segment_column: "Segment" });
+  assert.match(cycle, /Deals: 48 \(20 won, 14 lost, 14 neither and not measured\)/);
+  assert.match(cycle, /Won +18 +45\.5 +172 +20 +182/);
+  assert.match(cycle, /Lost +13 +51 +108 +14 +123/);
+  assert.match(cycle, /Close date before the created date: 2 rows \(1 won, 1 lost\), left out\. Rows 17, 20\./);
+  assert.match(cycle, /Enterprise +5 +124 +182 +2 +90 +123/);
+});
+
+test("the funnel and sales cycle tools say so when a file does not fit, as the weekly review expects", () => {
+  const fails = (name, args, pattern) => {
+    const outcome = tools.call(tools.find(name), openRoot(sampleDir), args, () => {});
+    assert.equal(outcome.isError, true, name);
+    assert.match(outcome.text, pattern);
+  };
+  // The stage order is never guessed.
+  fails("funnel_conversion", { file: "deal-history.csv" }, /The stages argument is required/);
+  // An export of open deals has no created date, and a leads file has no close date.
+  fails("sales_cycle", { file: "opportunities.csv" }, /Could not tell which column holds the created date/);
+  fails("sales_cycle", { file: "leads.csv" }, /Could not tell which column holds the closed date/);
+  // A lost deal with no furthest stage is left out, and the result says what that does to the rates.
+  const open = call("funnel_conversion", { file: "opportunities.csv", stages: STAGES });
+  assert.match(open, /Left out, stage not in the order: Closed Lost \(1\)/);
+  assert.match(open, /Leaving them out makes the rates look higher than they are/);
+  assert.match(open, /Too few to trust: 4 rates start from under 30 records/);
+  // The script and the tool do not count the same way, and the documents say so.
+  const phrase = "the tool places 46 of 48 records and the script places all 48";
+  assert.ok(readme.includes(phrase));
+  assert.ok(h.read("skills/funnel-conversion/SKILL.md").includes(phrase));
+  assert.match(h.read("skills/funnel-conversion/SKILL.md"), /The two do not count the same way/);
 });
 
 test("an ignored value links nothing, and the explain tool says why a record was grouped, as the documents say", () => {
@@ -167,7 +205,7 @@ test("the tools give the same answer on another day", () => {
 
 test("the numbers in the README try-it section are the ones the samples give", () => {
   const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
-  ["list ten data files", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
+  ["list eleven data files", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
   const quoted = Array.from(tryIt.matchAll(/prints "([^"]+)"/g), (found) => found[1]);
   const commands = h.codeBlocks(tryIt).filter((block) => block.startsWith("node skills/"));
   assert.equal(quoted.length, 2);
@@ -208,7 +246,7 @@ function session(messages) {
   });
 }
 
-test("started as the plugin starts it, the server lists eleven read-only tools and answers a call", async () => {
+test("started as the plugin starts it, the server lists thirteen read-only tools and answers a call", async () => {
   const { code, err, replies } = await session([
     { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "plugin-test", version: "1" } } },
     { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -218,9 +256,12 @@ test("started as the plugin starts it, the server lists eleven read-only tools a
     { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "find_duplicates", arguments: { file: "crm-accounts.csv", ignore_values: ["(555) 010-0148"] } } },
     { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "explain_match", arguments: { file: "crm-accounts.csv", row: 12 } } },
     { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "explain_match", arguments: { file: "../README.md", row: 2 } } },
+    { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "funnel_conversion", arguments: { file: "deal-history.csv", stages: STAGES } } },
+    { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "sales_cycle", arguments: { file: "deal-history.csv", segment_column: "Segment" } } },
+    { jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "sales_cycle", arguments: { file: "../README.md" } } },
   ]);
   assert.equal(code, 0, err);
-  assert.equal(replies.length, 7);
+  assert.equal(replies.length, 10);
   const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
   assert.equal(byId[1].result.serverInfo.name, "gtm-mcp-server");
   assert.equal(byId[1].result.serverInfo.version, h.readJson("upstream.json").sources.server.version);
@@ -234,11 +275,15 @@ test("started as the plugin starts it, the server lists eleven read-only tools a
   assert.match(byId[3].result.content[0].text, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
   assert.equal(byId[4].result.isError, true);
   assert.match(byId[4].result.content[0].text, /outside the root folder/);
-  assert.equal(byId[2].result.tools.length, 11);
+  assert.equal(byId[2].result.tools.length, 13);
   assert.match(byId[5].result.content[0].text, /Duplicate groups: 2 \(2 strong, 0 to review\)/);
   assert.match(byId[6].result.content[0].text, /Group 3\. Needs review\. 2 records, on rows 9, 12\./);
   assert.equal(byId[7].result.isError, true);
   assert.match(byId[7].result.content[0].text, /outside the root folder/);
+  assert.match(byId[8].result.content[0].text, /First stage to last stage: 20 of 46 \(43\.5%\)/);
+  assert.match(byId[9].result.content[0].text, /Won +18 +45\.5 +172 +20 +182/);
+  assert.equal(byId[10].result.isError, true);
+  assert.match(byId[10].result.content[0].text, /outside the root folder/);
   // Diagnostics name no folder and hold no file contents.
   assert.ok(!err.includes(sampleDir));
   assert.ok(!err.includes("Copperleaf"));

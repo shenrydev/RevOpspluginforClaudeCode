@@ -78,11 +78,11 @@ test("the package file is private, with no dependencies and no script but test",
   ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies", "bin", "main", "exports", "workspaces"].forEach((key) => assert.equal(pkg[key], undefined, key));
 });
 
-test("there are exactly thirteen skills, each a folder with only SKILL.md, scripts and sample", () => {
+test("there are exactly fifteen skills, each a folder with only SKILL.md, scripts and sample", () => {
   const fs = require("node:fs");
   const folders = fs.readdirSync(path.join(h.root, "skills")).sort();
   assert.deepEqual(folders, h.SKILLS);
-  assert.equal(folders.length, 13);
+  assert.equal(folders.length, 15);
   folders.forEach((name) => {
     const entries = fs.readdirSync(path.join(h.root, "skills", name)).sort();
     entries.forEach((entry) => assert.ok(["SKILL.md", "scripts", "sample"].includes(entry), `${name}/${entry}`));
@@ -205,7 +205,7 @@ test("the three new skills use only real tools and skills, ask before leaving th
     const text = h.read(`skills/${name}/SKILL.md`);
     uses[name].forEach((tool) => assert.ok(text.includes("`" + tool + "`"), `${name} uses ${tool}`));
     // Every tool or skill it names exists.
-    (text.match(/`[a-z]+(_[a-z]+)+`/g) || []).map((found) => found.slice(1, -1)).forEach((word) => assert.ok(h.TOOLS.includes(word) || /_(column|columns|values|stages|days|minutes|hours|only|by|end|shared|domains|names)$/.test(word), `${name} names ${word}`));
+    (text.match(/`[a-z]+(_[a-z]+)+`/g) || []).map((found) => found.slice(1, -1)).forEach((word) => assert.ok(h.TOOLS.includes(word) || /_(column|columns|values|stages|days|minutes|hours|only|by|end|shared|domains|names|records)$/.test(word), `${name} names ${word}`));
     (text.match(/\/revops:[a-z-]+/g) || []).forEach((slash) => assert.ok(h.SKILLS.includes(slash.slice("/revops:".length)), `${name} names ${slash}`));
     assert.ok(text.includes("${user_config.exports_folder}"), name);
     assert.match(text, /Ask before reading any file outside that folder/, name);
@@ -228,11 +228,11 @@ test("the argument names the skills and the agent teach are real arguments of th
   });
 });
 
-test("the server's tools are the eleven the documents list, in the same order", () => {
+test("the server's tools are the thirteen the documents list, in the same order", () => {
   const tools = require("../server/lib/tools.js");
   assert.deepEqual(tools.definitions().map((tool) => tool.name), h.TOOLS);
-  assert.equal(h.TOOLS.length, 11);
-  const table = Array.from(readme.split("## The eleven MCP tools")[1].split("\n## ")[0].matchAll(/^\| `([a-z_]+)` \|/gm), (found) => found[1]);
+  assert.equal(h.TOOLS.length, 13);
+  const table = Array.from(readme.split("## The thirteen MCP tools")[1].split("\n## ")[0].matchAll(/^\| `([a-z_]+)` \|/gm), (found) => found[1]);
   assert.deepEqual(table, h.TOOLS);
   const agent = h.read("agents/revops-analyst.md");
   h.TOOLS.forEach((tool) => assert.ok(agent.includes("`" + tool + "`"), `the agent names ${tool}`));
@@ -280,20 +280,20 @@ test("the README lists every skill by its slash name, and nothing that is not a 
 
 test("the counts in the documents are the counts in the repository", () => {
   const count = (pattern) => h.filesUnder("").filter((file) => pattern.test(file)).length;
-  assert.equal(count(/^skills\/[^/]+\/SKILL\.md$/), 13);
-  assert.equal(Object.keys(h.SCRIPTS).length, 8);
-  assert.equal(count(/^sample\//), 12);
-  assert.equal(count(/^sample\/.*\.(csv|tsv|txt)$/), 10);
-  assert.match(readme, /thirteen skills, one analyst agent and a local, read-only MCP server with eleven tools/);
-  assert.match(readme, /\| 13 skills \|/);
-  assert.match(readme, /\| 8 scripts \|/);
-  assert.match(readme, /\| 12 sample files \|/);
-  assert.match(h.read("SECURITY.md"), /One Node program under `server\/`, with eleven tools/);
-  assert.match(readme, /Eleven read-only tools/);
-  assert.match(h.read("agents/revops-analyst.md"), /the eleven read-only tools/);
-  assert.match(h.read("SECURITY.md"), /Eight small Node programs/);
-  assert.match(h.read("SECURITY.md"), /Thirteen `SKILL\.md` files and one agent file/);
-  assert.match(manifest.description, /^Thirteen RevOps skills, one analyst agent/);
+  assert.equal(count(/^skills\/[^/]+\/SKILL\.md$/), 15);
+  assert.equal(Object.keys(h.SCRIPTS).length, 10);
+  assert.equal(count(/^sample\//), 13);
+  assert.equal(count(/^sample\/.*\.(csv|tsv|txt)$/), 11);
+  assert.match(readme, /fifteen skills, one analyst agent and a local, read-only MCP server with thirteen tools/);
+  assert.match(readme, /\| 15 skills \|/);
+  assert.match(readme, /\| 10 scripts \|/);
+  assert.match(readme, /\| 13 sample files \|/);
+  assert.match(h.read("SECURITY.md"), /One Node program under `server\/`, with thirteen tools/);
+  assert.match(readme, /Thirteen read-only tools/);
+  assert.match(h.read("agents/revops-analyst.md"), /the thirteen read-only tools/);
+  assert.match(h.read("SECURITY.md"), /Ten small Node programs/);
+  assert.match(h.read("SECURITY.md"), /Fifteen `SKILL\.md` files and one agent file/);
+  assert.match(manifest.description, /^Fifteen RevOps skills, one analyst agent/);
 });
 
 test("every sample file and command the README names exists", () => {
