@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+Two new checks, as skills and as tools. The plugin now has fifteen skills and thirteen read-only tools.
+
+- The bundled server moves to GTM MCP Server 0.4.0, with two new tools. `funnel_conversion` counts how many records reached each stage, in the stage order you give, and the share that went on to the next. `sales_cycle` measures the median and 90th percentile days from the created date to the close date for won and lost deals, overall and by one column.
+- The copied skills move to GTM Agent Skills 0.4.0, with two new skills, `funnel-conversion` and `sales-cycle-length`. Each has a script and a sample. Their instruction files are adapted for the plugin like the others: the script runs from the skill folder, and each names its matching tool.
+- The `weekly-revops-review` skill also runs funnel conversion and sales cycle length when the exports folder has an export of open and closed opportunities with their dates. When it does not, the summary says "not run" for each, with the reason. It asks for the stage order and does not guess it.
+- The `explain-my-export` skill and the `revops-analyst` agent know the two new checks.
+- One new sample file, `sample/deal-history.csv`, copied from the server. The sample folder now holds thirteen files.
+- `upstream.json` records the new commits, the new versions and the SHA-256 of every new or changed file. The copies of `lib/files.js` and `lib/match.js` are unchanged.
+- The README list of other tools in the series now has eight tools.
+- Still no dependencies, no hooks and no network code. The server still writes nothing.
+
 ## 0.2.0
 
 The bundled server moves to GTM MCP Server 0.3.0. The plugin now has eleven read-only tools.
