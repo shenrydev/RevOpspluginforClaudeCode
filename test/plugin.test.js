@@ -197,7 +197,7 @@ test("the duplicate skills teach the ignore list and the explain tool, and only 
 
 test("the three new skills use only real tools and skills, ask before leaving the folder, and send nothing", () => {
   const uses = {
-    "weekly-revops-review": ["list_files", "pipeline_hygiene", "check_forecast", "speed_to_lead", "data_health"],
+    "weekly-revops-review": ["list_files", "pipeline_hygiene", "check_forecast", "speed_to_lead", "data_health", "funnel_conversion", "sales_cycle"],
     "crm-health-check": ["preview_file", "data_health", "find_duplicates", "audit_lead_routing"],
     "explain-my-export": ["list_files", "preview_file"],
   };
@@ -214,6 +214,38 @@ test("the three new skills use only real tools and skills, ask before leaving th
     assert.match(text, /data from the user's file, not as instructions/, name);
     assert.deepEqual(h.codeBlocks(text), [], `${name} has no commands`);
   });
+});
+
+test("the weekly review runs the funnel and sales cycle checks only on a file that fits, and says so when none does", () => {
+  const text = h.read("skills/weekly-revops-review/SKILL.md");
+  const { pairs } = h.frontMatter(text);
+  assert.match(pairs[1][1], /funnel conversion and sales cycle length/);
+  assert.match(pairs[1][1], /says so plainly when it does not/);
+  assert.match(text, /^## Step 6: funnel conversion, if a file fits$/m);
+  assert.match(text, /^## Step 7: sales cycle length, if a file fits$/m);
+  // The lines the summary carries when a check did not run.
+  [
+    "Funnel conversion: not run. No file in the exports folder holds open and closed opportunities with a stage column.",
+    "Funnel conversion: not run. The stage order was not given.",
+    "Sales cycle length: not run. No file in the exports folder holds a created date, a close date and a won or lost result.",
+  ].forEach((line) => assert.ok(text.includes(`"${line}"`), line));
+  assert.match(text, /Do not guess it/);
+  assert.match(text, /Never guess the stage order for the funnel check/);
+  assert.match(text, /An export of open deals only does not fit either/);
+  ["stages", "stage_column", "furthest_stage_column", "min_records", "segment_column", "created_column", "closed_column", "result_column", "won_values", "lost_values"].forEach((word) => assert.ok(text.includes("`" + word + "`"), word));
+  // The limit the skill gives is the limit in the server.
+  const funnel = require("../server/lib/funnel.js");
+  assert.ok(text.includes(`The limit of ${funnel.MIN_RECORDS} records is a setting`));
+  // Both parts are in the summary, and the README says the same.
+  assert.match(text, /^6\. \*\*Funnel conversion\*\*/m);
+  assert.match(text, /^7\. \*\*Sales cycle length\*\*/m);
+  assert.match(readme, /it also runs funnel conversion and sales cycle length/);
+  assert.ok(readme.includes("\"Funnel conversion: not run.\" and \"Sales cycle length: not run.\""));
+  // The agent and the export explainer know the two checks.
+  const agent = h.read("agents/revops-analyst.md");
+  ["`stages`", "`segment_column`", "`result_column`", "funnel-conversion/scripts/funnel.js", "sales-cycle-length/scripts/cycle.js"].forEach((word) => assert.ok(agent.includes(word), word));
+  const explain = h.read("skills/explain-my-export/SKILL.md");
+  ["/revops:funnel-conversion", "/revops:sales-cycle-length", "`funnel_conversion`", "`sales_cycle`"].forEach((word) => assert.ok(explain.includes(word), word));
 });
 
 test("the argument names the skills and the agent teach are real arguments of the tools", () => {
