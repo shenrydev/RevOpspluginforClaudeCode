@@ -205,7 +205,7 @@ test("the three new skills use only real tools and skills, ask before leaving th
     const text = h.read(`skills/${name}/SKILL.md`);
     uses[name].forEach((tool) => assert.ok(text.includes("`" + tool + "`"), `${name} uses ${tool}`));
     // Every tool or skill it names exists.
-    (text.match(/`[a-z]+(_[a-z]+)+`/g) || []).map((found) => found.slice(1, -1)).forEach((word) => assert.ok(h.TOOLS.includes(word) || /_(column|columns|values|stages|days|minutes|hours|only|by|end|shared|domains|names|records|rate|of|won|deal)$/.test(word), `${name} names ${word}`));
+    (text.match(/`[a-z]+(_[a-z]+)+`/g) || []).map((found) => found.slice(1, -1)).forEach((word) => assert.ok(h.TOOLS.includes(word) || /_(column|columns|values|stages|days|minutes|hours|only|by|end|shared|domains|names|records|rate|of|won|deal|first)$/.test(word), `${name} names ${word}`));
     (text.match(/\/revops:[a-z-]+/g) || []).forEach((slash) => assert.ok(h.SKILLS.includes(slash.slice("/revops:".length)), `${name} names ${slash}`));
     assert.ok(text.includes("${user_config.exports_folder}"), name);
     assert.match(text, /Ask before reading any file outside that folder/, name);
@@ -387,4 +387,44 @@ test("every sample file and command the README names exists", () => {
   h.codeBlocks(readme)
     .filter((block) => block.startsWith("node skills/"))
     .forEach((command) => command.split(" ").filter((word) => /^(skills|sample)\//.test(word)).forEach((file) => assert.ok(h.exists(file), file)));
+});
+
+// Ported from the tests of GTM Agent Skills 0.5.0, where it is in skills.test.js. Only the way the file is read differs.
+test("the two skills that write their own input file say when a file may be corrected, and never tell the agent to rewrite the user's", () => {
+  const parts = (name) => h.frontMatter(h.read(`skills/${name}/SKILL.md`));
+  ["gtm-systems-scorecard", "reverse-funnel"].forEach((name) => {
+    const { body } = parts(name);
+    const never = body.slice(body.indexOf("\n## Never\n"));
+    assert.match(never, /Never edit the input file when it is one the user gave you\. A file you wrote for this skill may be corrected, but only after the user agrees to the change\./, name);
+    // Outside the Never section, a correction is tied to a file the skill wrote or to a new copy.
+    const before = body.slice(0, body.indexOf("\n## Never\n"));
+    assert.doesNotMatch(before, /Fix the answers file with the user/, name);
+    before.split("\n").filter((line) => /\b(fix|correct|change|edit|rewrite|update)\b[^.]*\bfile\b/i.test(line)).forEach((line) => assert.match(line, /you wrote|new file|new copy/, `${name}: ${line}`));
+  });
+  const scorecard = parts("gtm-systems-scorecard").body;
+  assert.match(scorecard, /If you wrote the answers file for this skill, correct it once the user agrees to the change and run it again\. If the user gave you the file, do not edit it/);
+  const reverse = parts("reverse-funnel").body;
+  assert.match(reverse, /write a second stages file as a new file with the rate the user gives/);
+  assert.doesNotMatch(reverse, /Run it twice and compare/);
+});
+
+test("the plugin's own words follow the review fixes: the closed stage rule, the order of day and month, and first steps as suggestions", () => {
+  const coverage = require("../server/lib/tools.js").definitions().find((entry) => entry.name === "pipeline_coverage").inputSchema.properties;
+  assert.match(coverage.closed_stages.description, /whole word closed, won or lost anywhere in it/);
+  assert.match(coverage.day_first.description, /worked out from the dates in the file/);
+  const agent = h.read("agents/revops-analyst.md");
+  const weekly = h.read("skills/weekly-revops-review/SKILL.md");
+  [agent, weekly, h.read("README.md")].forEach((text) => assert.match(text, /whole word closed, won or lost anywhere in it/));
+  [agent, weekly].forEach((text) => assert.match(text, /ask the user[^.]*`day_first`/));
+  assert.match(h.read("skills/pipeline-coverage/SKILL.md"), /If it says no date settles it, ask the user which comes first\./);
+  assert.match(agent, /Report them as suggestions\. Do not carry one out yourself\./);
+  const scorecard = h.read("skills/gtm-systems-scorecard/SKILL.md");
+  assert.match(scorecard, /`firstStepsNote`/);
+  assert.match(scorecard, /Do not carry one out yourself\./);
+  assert.match(h.read("SECURITY.md"), /`note` field of its structured data/);
+  // The sentence is the one the copied code prints, in the tool and in the script.
+  const advice = require("../server/lib/scorecard.js").ADVICE;
+  assert.equal(advice, require("../skills/gtm-systems-scorecard/scripts/scorecard.js").ADVICE);
+  assert.match(advice, /suggestions for a person to weigh/);
+  assert.match(h.read("CHANGELOG.md").split("\n## ")[1], /`firstStepsNote`/);
 });

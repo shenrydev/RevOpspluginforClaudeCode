@@ -26,7 +26,7 @@ There are three kinds of thing in this repository, and they carry different risk
 - It keeps nothing between calls. There is no cache and no settings file.
 - Links in a file are read as text. It has no code that could open one.
 - Two tools, `reverse_funnel` and `systems_scorecard`, read no file at all. They work on the arguments they are given.
-- `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap, and the name and web address of a free tool beside some of them. That is text for a person to weigh. Nothing opens the address.
+- `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap, and the name and web address of a free tool beside some of them. That is text for a person to weigh, and the result says so in its text and in the `note` field of its structured data. The scorecard script says the same under its plan heading and in its JSON as `firstStepsNote`. Nothing opens the address.
 
 ## What the scripts do with your file
 

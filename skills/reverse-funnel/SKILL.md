@@ -11,7 +11,7 @@ Start from a revenue target and work backwards to the count needed at each stage
 
 - The user has a revenue target for a month, a quarter or a year and wants to know how many deals, opportunities, meetings and leads it takes.
 - The user wants to know how late the top of the funnel can be created and still close inside the period.
-- The user wants to see what a different rate or deal size does to the counts. Run it twice and compare.
+- The user wants to see what a different rate or deal size does to the counts. For a deal size, run it again with another `--deal-size`. For a rate, write a second stages file as a new file with the rate the user gives, and run it on that. Compare the two results.
 
 Do not use it to forecast, to judge a team, or to say what a conversion rate should be. It multiplies and divides the numbers the user gives. It knows nothing about pipeline that already exists, renewals or expansion, so ask the user to take those off the target first.
 
@@ -66,7 +66,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/reverse-funnel.js" "${CLAUDE_SKILL_DIR}/sample
 
 - "Columns used": if a column was missed or guessed wrong, name it by header or position: `--stage 1`, `--rate "Win %"`, `--days none`.
 - "Target" and "Period" show the numbers and dates the script used. Read them back to the user.
-- "Cannot be worked out" lists a rate that is blank, zero, below zero or over 100. The stages that depend on it show n/a. Ask the user for the rate. Do not fill one in.
+- "Cannot be worked out" lists a rate that is blank, zero, below zero or over 100. The stages that depend on it show n/a. Ask the user for the rate. Do not fill one in. Put the rate they give into a stages file you wrote, or into a new copy when the file was theirs.
 
 ## How to read the output
 
@@ -93,7 +93,7 @@ Report the counts as what these rates require. Do not say the target will or wil
 ## Never
 
 - Never upload the file, paste its rows into a web tool, or send it anywhere. The script runs on this machine.
-- Never edit the input file. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
+- Never edit the input file when it is one the user gave you. A file you wrote for this skill may be corrected, but only after the user agrees to the change. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every figure you report must come from the script's output, and every rate in the stages file must come from the user.
 - Never supply a conversion rate, a deal size or a stage length from general knowledge or an industry figure. The script has none, and neither do you.
 - Never round a count down, and never multiply a shown count by a shown rate to check another. Use the script's figures.

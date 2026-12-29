@@ -105,7 +105,8 @@ Run this step only when step 1 found an export of open deals with an amount, a s
 
 Call `pipeline_coverage` with `file`, `target`, `win_rate`, `cycle_days`, `period_end`, and `as_of` set to the date measured from. Pass `closed_won` if the user gave it, and `average_deal` if they gave an average deal size.
 
-- Read "Rows" and "Columns used". Fix a wrong guess with `amount_column`, `stage_column`, `close_date_column` or `created_column`, and pass `closed_stages` if a closed stage was counted as open.
+- Read "Rows" and "Columns used". Fix a wrong guess with `amount_column`, `stage_column`, `close_date_column` or `created_column`, and pass `closed_stages` if a closed stage was counted as open. This tool counts a stage as closed when it has the whole word closed, won or lost anywhere in it, such as "7 - Closed Won" or "Deal Won". If an open stage has one of those words, ask the user for the closed stage names and pass them in `closed_stages`.
+- This tool works the order of day and month out from the dates in the file. If the result says dates were read day first, repeat that. If it says no date in the file shows which number is the day, ask the user which comes first and run it again with `day_first`.
 - The coverage needed is 1 divided by the user's own win rate. Report it with that win rate beside it. Do not hold the result against 3x or any other fixed ratio.
 - Report the pipeline that cannot close in time, as an amount and a count of deals. If the result says deals created too recently were not checked because the file has no created date column, repeat that.
 - Report the count of records to check. They stay in the pipeline, and a deal whose close date has passed may be dead, so the real figure can be lower.

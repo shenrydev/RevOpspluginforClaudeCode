@@ -35,7 +35,7 @@ The script is `scripts/coverage.js` in this skill's folder. Run it with Node 20 
 node "${CLAUDE_SKILL_DIR}/scripts/coverage.js" "/path/to/open-deals.csv" --target 1000000 --closed-won 380000 --win-rate 25 --cycle-days 40 --avg-deal 35000 --period-end 2027-03-31 --today 2027-02-15
 ```
 
-The plugin's MCP server also has a read-only tool, `pipeline_coverage`, that works on files in the exports folder. Use this script when the file is somewhere else, when the user wants the table by owner, or when the user wants a saved file with `--out`.
+The plugin's MCP server also has a read-only tool, `pipeline_coverage`, that works on files in the exports folder. Use this script when the file is somewhere else, when the user wants the table by owner, or when the user wants a saved file with `--out`. Both read amounts and dates by the same rules and work the order of day and month out from the file. In the tool, `day_first` sets the order.
 
 The two do not ask for the same things. The tool takes the date to count from as `as_of`, and `cycle_days` is required. The script takes `--today`, and `--cycle-days` is optional. The tool has no table by owner. It gives coverage two ways, against all open pipeline and against the pipeline that can close in time. The script gives the second one. On the plugin's `open-deals.csv` sample the last stage is named "Contract sent", and in this skill's own sample it is named "Contract". With a stage rate under the matching name, both are short by 221,950 and need 26 more deals. Say which one you used.
 
@@ -47,7 +47,7 @@ Useful options:
 - `--avg-deal 35000` turns the new pipeline needed into a number of deals.
 - `--stage-rates "Proposal=25,Negotiation=45"` gives a win rate for a stage. A stage that is not listed uses `--win-rate`.
 - `--out counted-deals.csv` saves every open deal with "Counted as", "Win rate %", "Weighted amount" and "To check" columns. Offer this when the user wants to see how a deal was counted.
-- `--day-first` reads 3/4/2027 as 3 April. `--limit 25` prints more deals to check. `--help` lists everything.
+- `--day-first` reads 3/4/2027 as 3 April. Without it the script works the order out from the dates in the file, and says so when it reads them day first or when no date settles it. If it says no date settles it, ask the user which comes first. `--limit 25` prints more deals to check. `--help` lists everything.
 - `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 
 To try it with the bundled sample:
