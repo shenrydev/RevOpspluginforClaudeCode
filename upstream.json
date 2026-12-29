@@ -5,7 +5,7 @@
       "name": "GTM MCP Server",
       "repository": "https://github.com/shenrydev/gtmmcpserver",
       "version": "0.5.0",
-      "commit": "299ebb06094075d95acbe360b25a3d1c8bb64694",
+      "commit": "a689867d7a438e11a6ccde5de61cae9335f9dbbd",
       "copied": "bin, lib, sample, package.json and LICENSE, into server/"
     },
     "skills": {
@@ -56,7 +56,7 @@
     "server/lib/scorecard.js": "7f5b1a7a9dca1b0aa83214d7d8ab4c6005a5a0c62a75ca673156036183ffa7a7",
     "server/lib/speed.js": "94f5f7108492b668dd76da64da3f37a7fa25349911fcf8b58f54d9e15952b8fb",
     "server/lib/stdio.js": "6d272514d833b9a380935361ee828b479e7f7aa5e8dcd47beb55813fd6c001a0",
-    "server/lib/tools.js": "936765c98d757ce564d74336f7d0c54c5538784f385bc64dde5a318fc41c1be8",
+    "server/lib/tools.js": "7c875eb45467af7bb973f7f9f8c004999d8c5baa841fb12787499348dbb84345",
     "server/lib/utm.js": "52c96e114ad8384844bf311e742db04d39814a1d3389baeac4da862107d32e45",
     "server/lib/validate.js": "134c7d5bc4ff486bc589ac3ae687651b02e600cb24a21bb234d8be6b046d3d3c",
     "server/package.json": "0d4e496ff1c3c51a5ece7feb5e1fa8fb86db0e5118901aa81edff8dba7a405bf",
