@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+Three new checks, as skills and as tools. The plugin now has eighteen skills and sixteen read-only tools.
+
+- The bundled server moves to GTM MCP Server 0.5.0, with three new tools. `pipeline_coverage` reads an export of open deals and works out the gap to target, the coverage you have and the coverage your own win rate calls for, the pipeline that cannot close in time, the new deals needed and the last day to create one. `reverse_funnel` works back from a revenue target to the count each stage needs at your rates. `systems_scorecard` scores answers to thirty fixed questions in six areas and ranks the gaps into a 90 day plan. The last two read no file.
+- The copied skills move to GTM Agent Skills 0.5.0, with three new skills, `pipeline-coverage`, `reverse-funnel` and `gtm-systems-scorecard`. Each has a script and a sample. Their instruction files are adapted for the plugin like the others: the script runs from the skill folder, and each names its matching tool and says where the two differ.
+- The scorecard skill keeps its thirty questions in `questions.js`, beside its script. It holds data and loads nothing. The plugin now has thirteen scripts.
+- The `weekly-revops-review` skill also runs pipeline coverage on the open deals when you give it a target, your own win rate, your cycle length and the last day of the period. When you do not, the summary says "Pipeline coverage: not run." with the reason. It never supplies one of those numbers.
+- The `explain-my-export` skill and the `revops-analyst` agent know the three new checks.
+- One new sample file, `sample/open-deals.csv`, copied from the server. The sample folder now holds fourteen files.
+- `upstream.json` records the new commits, the new versions and the SHA-256 of every new or changed file. The copies of `lib/files.js` and `lib/match.js` are unchanged.
+- The README list of other tools in the series lists every tool, and its first line no longer counts them.
+- Still no dependencies, no hooks and no network code. The server still writes nothing.
+
 ## 0.3.0
 
 Two new checks, as skills and as tools. The plugin now has fifteen skills and thirteen read-only tools.
