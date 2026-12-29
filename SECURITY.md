@@ -4,9 +4,9 @@ This plugin works on CRM exports, lead lists and campaign links. That is custome
 
 There are three kinds of thing in this repository, and they carry different risks:
 
-- **The MCP server.** One Node program under `server/`, with thirteen tools. What it can do is fixed by its code, and tests check it. It only reads.
-- **Scripts.** Ten small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
-- **Instructions.** Fifteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **The MCP server.** One Node program under `server/`, with sixteen tools. What it can do is fixed by its code, and tests check it. It only reads.
+- **Scripts.** Thirteen small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
+- **Instructions.** Eighteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the plugin does and does not contain
 
@@ -25,10 +25,13 @@ There are three kinds of thing in this repository, and they carry different risk
 - It has no code that writes, renames or deletes a file.
 - It keeps nothing between calls. There is no cache and no settings file.
 - Links in a file are read as text. It has no code that could open one.
+- Two tools, `reverse_funnel` and `systems_scorecard`, read no file at all. They work on the arguments they are given.
+- `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap, and the name and web address of a free tool beside some of them. That is text for a person to weigh. Nothing opens the address.
 
 ## What the scripts do with your file
 
-- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else.
+- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else. For `reverse-funnel.js` that file is a small list of stages and rates, and for `scorecard.js` it is a list of answers.
+- `scorecard.js` also loads `questions.js` from its own folder. That file holds the thirty questions as data and loads nothing. Like the tool, the script prints the web address of a free tool beside some gaps, as text.
 - It never changes a file it reads.
 - It writes a file only when you pass `--out`, and only to the path you give.
 - It will not replace a file that already exists unless you pass `--force`.
@@ -73,8 +76,10 @@ node skills/pipeline-hygiene/scripts/pipeline.js sample/opportunities.csv --toda
 | A cell that contains a spreadsheet formula | In every CSV a script saves, a cell that starts with `=`, `+`, `-`, `@`, tab or return gets a leading `'`, so a spreadsheet shows it as text. Plain signed numbers and phone numbers are left as typed. |
 | A rubric or rules file that does more than it should | Both are checked strictly. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. |
 | An ignore list used to do more than ignore | `ignore_values` in `find_duplicates` and `explain_match` holds text to compare and nothing else: at most 100 values of at most 200 characters each. A value is never used as a file name, a pattern or a property name, and it is not repeated in the result. |
+| An answers list used to do more than answer | `answers` in `systems_scorecard` may hold only the thirty question ids, each with one of six fixed values. An unknown key is refused, and the checked answers are copied into an object with no prototype. |
+| A result that sends someone to an unexpected address | The only web addresses in a tool result or a script's output are the fixed pages of free tools in the two `questions.js` files, shown beside some scorecard gaps. A test checks that each one is a page under `seankhenry.com/tools/`. No address is built from an argument or a file, and nothing opens one. |
 | Running text as code | The server and the scripts have no `eval`, build no functions from text, and start no other programs. |
-| A skill telling an agent to do something unsafe | Every `SKILL.md` ends with a "Never" list. The three new skills and the agent tell the agent to ask before reading outside the exports folder and never to send file contents anywhere. Tests check each of these. |
+| A skill telling an agent to do something unsafe | Every `SKILL.md` ends with a "Never" list. The three skills written for the plugin and the agent tell the agent to ask before reading outside the exports folder and never to send file contents anywhere. Tests check each of these. |
 | A changed GitHub Action running in this repository | The test workflow pins its actions to a commit and has read-only permissions. |
 
 Tests in the `test` folder check these on every change, so a later edit cannot quietly remove one. The files under `test/` use Node's process and hashing modules to start the server and to compute hashes. They are not loaded by any skill, tool or agent.
@@ -94,6 +99,8 @@ Tests in the `test` folder check these on every change, so a later edit cannot q
 - A hostile file can still make a tool or a script use a lot of memory within the limits above, or make it stop with an error. It cannot make it write, send, or run anything.
 - Nothing here checks that the data in a file is true.
 - The forecast check looks at record keeping. Its output is not a forecast.
+- Pipeline coverage and the reverse funnel are arithmetic on numbers you give: a target, a win rate, conversion rates, a cycle length. Nothing checks that those numbers are right, and an expected landing or a count of leads is not a forecast.
+- The scorecard scores the answers it is given. It cannot tell whether they are true, and its levels compare you with no other company.
 - The funnel conversion and sales cycle checks count records as the file holds them. A rate or a number of days is not a prediction, and a wrong stage order gives wrong rates with nothing to show it.
 
 ## Fake copies and look-alike plugins

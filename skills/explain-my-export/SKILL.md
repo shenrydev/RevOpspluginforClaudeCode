@@ -1,6 +1,6 @@
 ---
 name: explain-my-export
-description: Looks at the files in your exports folder and says what each one is and which RevOps check fits it. Lists the files, previews the headers and first rows of each, and matches each file to the skills and tools in this plugin, such as pipeline hygiene, forecast check, speed to lead, lead routing, account scoring, UTM audit, duplicates or data health. Use when the user asks "what can I do with these files", "which check should I run", "what is in my exports folder", or is new to the plugin and does not know where to start. Reads local files only through the plugin's read-only tools. Sends nothing anywhere.
+description: Looks at the files in your exports folder and says what each one is and which RevOps check fits it. Lists the files, previews the headers and first rows of each, and matches each file to the skills and tools in this plugin, such as pipeline hygiene, pipeline coverage, forecast check, speed to lead, lead routing, account scoring, UTM audit, duplicates or data health. Use when the user asks "what can I do with these files", "which check should I run", "what is in my exports folder", or is new to the plugin and does not know where to start. Reads local files only through the plugin's read-only tools. Sends nothing anywhere.
 ---
 
 # Explain my export
@@ -36,6 +36,7 @@ Use the headers. A file can fit more than one check.
 |---|---|---|
 | Stage, amount, close date, last activity, owner | Open opportunities | `/revops:pipeline-hygiene` or the `pipeline_hygiene` tool |
 | The same, plus a forecast category | A forecast export | `/revops:forecast-check` or the `check_forecast` tool |
+| Open deals with an amount, a stage, a close date and a created date | Open pipeline to weigh against a target | `/revops:pipeline-coverage` or the `pipeline_coverage` tool. Needs the target, the win rate, the cycle length and the last day of the period from the user. |
 | Stage with won and lost deals, a loss reason, a source | Closed opportunities | `/revops:win-loss-summary` |
 | Stage with open, won and lost deals together | Opportunities, open and closed | `/revops:funnel-conversion` or the `funnel_conversion` tool. Needs the stages in order from the user. |
 | A created date, a close date, and a result or stage that says won or lost | Opportunities with their dates | `/revops:sales-cycle-length` or the `sales_cycle` tool |
@@ -48,6 +49,8 @@ Use the headers. A file can fit more than one check.
 | Anything with columns | Any export | The `data_health` tool, or `/revops:crm-health-check` for a fuller look |
 
 If a file fits nothing, say so. Do not force a match.
+
+Two checks need no export, so no file will point to them. Mention them once, after the files: `/revops:reverse-funnel` or the `reverse_funnel` tool works back from a revenue target to the count each stage needs, and `/revops:gtm-systems-scorecard` or the `systems_scorecard` tool scores answers to thirty questions about the team's systems.
 
 ## What to report back
 

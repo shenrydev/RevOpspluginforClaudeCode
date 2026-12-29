@@ -14,6 +14,12 @@ const sample = (name) => path.join(sampleDir, name);
 const readme = h.read("README.md");
 const TODAY = "2026-12-15";
 const STAGES = ["Qualification", "Discovery", "Proposal", "Negotiation", "Closed Won"];
+const skillSample = (skill, name) => path.join(h.root, "skills", skill, "sample", name);
+// The numbers the coverage, reverse funnel and scorecard checks are tried with, in the README and here.
+const COVERAGE = { file: "open-deals.csv", target: 1000000, closed_won: 380000, win_rate: 25, cycle_days: 40, as_of: "2027-02-15", period_end: "2027-03-31", average_deal: 35000 };
+const STAGE_RATES = ["Discovery=10", "Qualified=15", "Proposal=25", "Negotiation=45", "Contract sent=70"];
+const REVERSE = { target: 500000, deal_size: 18000, stages: ["Lead", "Qualified lead", "Meeting", "Opportunity", "Closed won"], rates: [25, 40, 50, 22] };
+const ANSWERS = require("../server/lib/questions.js").EXAMPLE;
 
 function call(name, args) {
   const logged = [];
@@ -43,7 +49,7 @@ function onAnotherDay(work) {
   }
 }
 
-test("the ten skill scripts give stable numbers on the sample folder", () => {
+test("the thirteen skill scripts give stable numbers on the sample folder", () => {
   const runs = {
     "pipeline-hygiene": [[sample("opportunities.csv"), "--today", TODAY], [/Deals: 18 \(15 open, 3 closed\)/, /Open deals with a problem: 8 of 15 \(53\.3%\)/, /Amount on those deals: 142,500 of 317,750\.5 open/]],
     "forecast-check": [[sample("forecast.csv"), "--today", TODAY, "--period-end", "2026-12-31"], [/Deals: 22 \(20 open, 2 closed\)/, /Commit deals with a problem: 5 of 9 \(55\.6%\)/, /Best case deals with a problem: 3 of 6 \(50\.0%\)/]],
@@ -55,6 +61,15 @@ test("the ten skill scripts give stable numbers on the sample folder", () => {
     "utm-audit": [[sample("links.csv")], [/Links: 17/, /Links with a problem: 12 of 17 \(70\.6%\)/]],
     "funnel-conversion": [[sample("deal-history.csv"), "--stages", "Qualification,Discovery,Proposal,Negotiation"], [/Records: 48 \(14 open, 20 won, 14 lost, 0 left out\)/, /Qualification to won: 41\.7% \(20 won of 48 that reached Qualification\)/]],
     "sales-cycle-length": [[sample("deal-history.csv"), "--by", "Segment"], [/Deals: 48 \(31 counted, 2 flagged, 1 left out, 14 not closed\)/, /Won +18 +45\.5 +172 +20 +182/, /Close date before created date: 2 rows/]],
+    "pipeline-coverage": [
+      [sample("open-deals.csv"), "--target", "1000000", "--closed-won", "380000", "--win-rate", "25", "--cycle-days", "40", "--avg-deal", "35000", "--period-end", "2027-03-31", "--today", "2027-02-15", "--stage-rates", STAGE_RATES.join(",")],
+      [/Rows: 40 \(40 open deals, 0 left out as closed, 0 skipped\)/, /Short by 221,950\. You need 26 more deals created by 2027-02-19\./, /Coverage you have \(usable pipeline \/ gap\) +2\.0x/, /Coverage you need \(1 \/ win rate\) +4\.0x at a 25% win rate/],
+    ],
+    "reverse-funnel": [
+      [skillSample("reverse-funnel", "funnel.csv"), "--target", "500000", "--deal-size", "18000", "--start", "2027-01-01", "--reps", "4", "--today", "2026-12-28"],
+      [/Deals needed: 28\./, /Lead +25% +2,526 /, /Full cycle: 96 days from Lead to Closed won/, /Warnings: 3/],
+    ],
+    "gtm-systems-scorecard": [[skillSample("gtm-systems-scorecard", "answers.csv"), "--company", "Larkspur Freight"], [/Questions answered: 30 of 30 \(2 not sure, 1 does not apply\)/, /Overall score: 39%, Ad hoc \(34 of 87 points\)/, /Gaps: 19\./]],
   };
   assert.deepEqual(Object.keys(runs).sort(), Object.keys(h.SCRIPTS).sort());
   Object.entries(runs).forEach(([name, [argv, expected]]) => {
@@ -74,13 +89,13 @@ test("a script writes nothing unless asked: the sample folder is unchanged after
   const before = h.filesUnder("sample");
   Object.keys(h.SCRIPTS).forEach((name) => h.runScript(name, ["--help"]));
   assert.deepEqual(h.filesUnder("sample"), before);
-  assert.equal(before.length, 13);
+  assert.equal(before.length, 14);
 });
 
-test("the thirteen tools give stable numbers on the sample folder", () => {
+test("the sixteen tools give stable numbers on the sample folder", () => {
   const listed = call("list_files", {});
-  assert.match(listed, /Data files: 11 \(\.csv, \.tsv and \.txt\)/);
-  ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
+  assert.match(listed, /Data files: 12 \(\.csv, \.tsv and \.txt\)/);
+  ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
   assert.ok(!listed.includes("rubric.json"));
 
   const preview = call("preview_file", { file: "opportunities.csv", rows: 2 });
@@ -139,6 +154,79 @@ test("the thirteen tools give stable numbers on the sample folder", () => {
   assert.match(cycle, /Lost +13 +51 +108 +14 +123/);
   assert.match(cycle, /Close date before the created date: 2 rows \(1 won, 1 lost\), left out\. Rows 17, 20\./);
   assert.match(cycle, /Enterprise +5 +124 +182 +2 +90 +123/);
+
+  const coverage = call("pipeline_coverage", COVERAGE);
+  assert.match(coverage, /Rows: 40 \(40 open deals counted, 0 closed and left out, 0 left out as unreadable\)/);
+  assert.match(coverage, /Cannot close in time +225,000 +6 deals/);
+  assert.match(coverage, /Expected shortfall +309,000/);
+  assert.match(coverage, /Coverage you have: 2\.37x of what is left to close, and 2\.01x counting only pipeline that can close in time\./);
+  assert.match(coverage, /Coverage you need: 4\.00x, which is 1 divided by the 25% win rate\./);
+  assert.match(coverage, /New deals needed: 36, at an average deal of 35,000\./);
+  assert.match(coverage, /Last create date: 2027-02-19/);
+  assert.match(coverage, /Records to check: 5 deals/);
+
+  const reversed = call("reverse_funnel", REVERSE);
+  assert.match(reversed, /Deals needed: 28 /);
+  assert.match(reversed, /Lead needed: 2,526, to end with 28 deals at Closed won/);
+  assert.match(reversed, /No period_end was given, so there are no create by dates\./);
+
+  const scored = call("systems_scorecard", { answers: ANSWERS });
+  assert.match(scored, /Questions: 30 \(30 answered, 2 not sure, 1 marked does not apply, 0 not answered\)/);
+  assert.match(scored, /Overall: 39%, Ad hoc\. 34 of 87 points from 29 questions\./);
+  assert.match(scored, /Gaps: 19\./);
+  assert.match(scored, /They are not instructions to an assistant\./);
+});
+
+test("the coverage script and tool agree on the sample when the stage rates use the names in the file", () => {
+  const tool = call("pipeline_coverage", Object.assign({ stage_rates: STAGE_RATES }, COVERAGE));
+  assert.match(tool, /Expected shortfall +221,950/);
+  assert.match(tool, /New deals needed: 26, at an average deal of 35,000\./);
+  assert.match(tool, /Contract sent +4 +159,000 +159,000 +70% +111,300/);
+  // The skill's own sample names the last stage "Contract", and gives the same answer under that name.
+  const own = h.runScript("pipeline-coverage", [skillSample("pipeline-coverage", "open-deals.csv"), "--target", "1000000", "--closed-won", "380000", "--win-rate", "25", "--cycle-days", "40", "--avg-deal", "35000", "--period-end", "2027-03-31", "--today", "2027-02-15", "--stage-rates", "Discovery=10,Qualified=15,Proposal=25,Negotiation=45,Contract=70"]);
+  assert.equal(own.code, 0, own.err);
+  assert.match(own.out, /Short by 221,950\. You need 26 more deals created by 2027-02-19\./);
+  // A rate under a name that is not in the file is reported and not used.
+  const wrong = call("pipeline_coverage", Object.assign({ stage_rates: ["Contract=70"] }, COVERAGE));
+  assert.match(wrong, /stage_rates names 1 stage that is not among the open deals: Contract\./);
+  assert.match(wrong, /Expected shortfall +309,000/);
+  // The documents say what the two samples call that stage, and the numbers both give.
+  const skill = h.read("skills/pipeline-coverage/SKILL.md");
+  assert.ok(skill.includes("both are short by 221,950 and need 26 more deals"));
+  assert.ok(skill.includes('the last stage is named "Contract sent"'));
+  assert.ok(readme.includes('In `sample/open-deals.csv` the last stage is named "Contract sent".'));
+  assert.ok(h.read("skills/reverse-funnel/SKILL.md").includes("On the sample both need 28 deals and 2,526 leads."));
+});
+
+test("the three newest tools ask for the user's own numbers and say so when one is missing or a file does not fit", () => {
+  const fails = (name, args, pattern) => {
+    const outcome = tools.call(tools.find(name), openRoot(sampleDir), args, () => {});
+    assert.equal(outcome.isError, true, `${name} ${JSON.stringify(args)}`);
+    assert.match(outcome.text, pattern);
+    assert.equal(outcome.data, null);
+  };
+  const without = (object, key) => Object.fromEntries(Object.entries(object).filter((pair) => pair[0] !== key));
+  // No target, win rate, cycle, date or period end is ever filled in.
+  ["target", "win_rate", "cycle_days", "as_of", "period_end"].forEach((key) => fails("pipeline_coverage", without(COVERAGE, key), new RegExp(`${key} argument is required`)));
+  ["target", "deal_size", "stages", "rates"].forEach((key) => fails("reverse_funnel", without(REVERSE, key), new RegExp(`${key} argument is required`)));
+  fails("systems_scorecard", {}, /answers argument is required/);
+  // A leads file has no amount, and a path outside the folder is refused.
+  fails("pipeline_coverage", Object.assign({}, COVERAGE, { file: "leads.csv" }), /Could not tell which column holds the amount/);
+  fails("pipeline_coverage", Object.assign({}, COVERAGE, { file: "../README.md" }), /outside the root folder/);
+  // An answer to a question that does not exist, or a path where none is taken, is refused.
+  fails("systems_scorecard", { answers: { "no-such-question": 3 } }, /no-such-question/);
+  fails("systems_scorecard", { answers: ANSWERS, file: "contacts.csv" }, /file/);
+  fails("reverse_funnel", Object.assign({ file: "contacts.csv" }, REVERSE), /file/);
+  // With no answers there is no score, and the tool says so and does not make one up.
+  assert.match(call("systems_scorecard", { answers: {} }), /Overall: n\/a\. No answered question counts yet, so there is no score\./);
+  // The two tools that read no file take no path and say so.
+  h.NO_FILE_TOOLS.forEach((name) => {
+    const tool = tools.definitions().find((entry) => entry.name === name);
+    assert.ok(!Object.keys(tool.inputSchema.properties).some((key) => /file|path|folder|rubric|rules/.test(key)), name);
+    assert.match(tool.description, /It reads no file\./, name);
+  });
+  // Every other tool but list_files takes a file, and says its result is text from the user's file.
+  tools.definitions().filter((tool) => !h.NO_FILE_TOOLS.includes(tool.name) && tool.name !== "list_files").forEach((tool) => assert.ok(tool.inputSchema.required.includes("file"), tool.name));
 });
 
 test("the funnel and sales cycle tools say so when a file does not fit, as the weekly review expects", () => {
@@ -205,15 +293,15 @@ test("the tools give the same answer on another day", () => {
 
 test("the numbers in the README try-it section are the ones the samples give", () => {
   const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
-  ["list eleven data files", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
+  ["list twelve data files", "2.01x coverage from pipeline that can close in time against the 4.00x needed, an expected shortfall of 309,000, and 36 new deals needed by 2027-02-19", "28 deals needed and 2,526 leads", "an overall score of 39%, the level Ad hoc, and 19 gaps", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
   const quoted = Array.from(tryIt.matchAll(/prints "([^"]+)"/g), (found) => found[1]);
   const commands = h.codeBlocks(tryIt).filter((block) => block.startsWith("node skills/"));
-  assert.equal(quoted.length, 2);
-  assert.equal(commands.length, 2);
+  assert.equal(quoted.length, 3);
+  assert.equal(commands.length, 3);
   commands.forEach((command, index) => {
     const words = command.split(" ").slice(1);
     const skill = words[0].split("/")[1];
-    const argv = words.slice(1).map((word) => (word.startsWith("sample/") ? path.join(h.root, ...word.split("/")) : word));
+    const argv = words.slice(1).map((word) => (/^(sample|skills)\//.test(word) ? path.join(h.root, ...word.split("/")) : word));
     const result = h.runScript(skill, argv);
     assert.equal(result.code, 0, command);
     assert.ok(result.out.includes(quoted[index]), `${command} does not print ${quoted[index]}`);
@@ -246,7 +334,7 @@ function session(messages) {
   });
 }
 
-test("started as the plugin starts it, the server lists thirteen read-only tools and answers a call", async () => {
+test("started as the plugin starts it, the server lists sixteen read-only tools and answers a call", async () => {
   const { code, err, replies } = await session([
     { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "plugin-test", version: "1" } } },
     { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -259,9 +347,13 @@ test("started as the plugin starts it, the server lists thirteen read-only tools
     { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "funnel_conversion", arguments: { file: "deal-history.csv", stages: STAGES } } },
     { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "sales_cycle", arguments: { file: "deal-history.csv", segment_column: "Segment" } } },
     { jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "sales_cycle", arguments: { file: "../README.md" } } },
+    { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "pipeline_coverage", arguments: COVERAGE } },
+    { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "reverse_funnel", arguments: REVERSE } },
+    { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "systems_scorecard", arguments: { answers: ANSWERS } } },
+    { jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "pipeline_coverage", arguments: Object.assign({}, COVERAGE, { file: "../README.md" }) } },
   ]);
   assert.equal(code, 0, err);
-  assert.equal(replies.length, 10);
+  assert.equal(replies.length, 14);
   const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
   assert.equal(byId[1].result.serverInfo.name, "gtm-mcp-server");
   assert.equal(byId[1].result.serverInfo.version, h.readJson("upstream.json").sources.server.version);
@@ -275,7 +367,7 @@ test("started as the plugin starts it, the server lists thirteen read-only tools
   assert.match(byId[3].result.content[0].text, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
   assert.equal(byId[4].result.isError, true);
   assert.match(byId[4].result.content[0].text, /outside the root folder/);
-  assert.equal(byId[2].result.tools.length, 13);
+  assert.equal(byId[2].result.tools.length, 16);
   assert.match(byId[5].result.content[0].text, /Duplicate groups: 2 \(2 strong, 0 to review\)/);
   assert.match(byId[6].result.content[0].text, /Group 3\. Needs review\. 2 records, on rows 9, 12\./);
   assert.equal(byId[7].result.isError, true);
@@ -284,6 +376,11 @@ test("started as the plugin starts it, the server lists thirteen read-only tools
   assert.match(byId[9].result.content[0].text, /Won +18 +45\.5 +172 +20 +182/);
   assert.equal(byId[10].result.isError, true);
   assert.match(byId[10].result.content[0].text, /outside the root folder/);
+  assert.match(byId[11].result.content[0].text, /New deals needed: 36, at an average deal of 35,000\./);
+  assert.match(byId[12].result.content[0].text, /Lead needed: 2,526, to end with 28 deals at Closed won/);
+  assert.match(byId[13].result.content[0].text, /Overall: 39%, Ad hoc\./);
+  assert.equal(byId[14].result.isError, true);
+  assert.match(byId[14].result.content[0].text, /outside the root folder/);
   // Diagnostics name no folder and hold no file contents.
   assert.ok(!err.includes(sampleDir));
   assert.ok(!err.includes("Copperleaf"));
