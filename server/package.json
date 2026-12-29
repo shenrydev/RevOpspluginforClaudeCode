@@ -1,7 +1,7 @@
 {
   "name": "gtm-mcp-server",
-  "version": "0.4.0",
-  "description": "A read-only MCP server for go-to-market operations files: pipeline hygiene, speed to lead, account scoring, UTM checks, duplicate finding, lead routing audits, forecast record checks, column health, funnel conversion and sales cycle length on CSV exports in one folder. No dependencies, no network code, writes nothing.",
+  "version": "0.5.0",
+  "description": "A read-only MCP server for go-to-market operations files: pipeline hygiene, speed to lead, account scoring, UTM checks, duplicate finding, lead routing audits, forecast record checks, column health, funnel conversion, sales cycle length and pipeline coverage on CSV exports in one folder, plus a reverse funnel plan and a systems scorecard that read no file. No dependencies, no network code, writes nothing.",
   "private": false,
   "license": "MIT",
   "author": "Sean Henry",
@@ -48,6 +48,9 @@
     "forecast",
     "funnel",
     "sales-cycle",
+    "pipeline-coverage",
+    "reverse-funnel",
+    "scorecard",
     "csv",
     "data-quality",
     "read-only"

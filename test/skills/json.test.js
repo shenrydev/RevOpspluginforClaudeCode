@@ -1,4 +1,4 @@
-// Ported from the tests of GTM Agent Skills 0.4.0. Only the paths differ, and one test of that project's README is left out.
+// Ported from the tests of GTM Agent Skills 0.5.0. Only the paths differ, and one test of that project's README is left out.
 // Checks that --json gives one JSON object with the same numbers as the text report,
 // for every script, and that the text report is still the default.
 const test = require("node:test");
@@ -21,6 +21,13 @@ const SCRIPTS = {
   "win-loss-summary": { script: "win-loss.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--by", "Source"] },
   "funnel-conversion": { script: "funnel.js", sample: "opportunities.csv", extra: ["--stages", "Qualification,Discovery,Proposal,Negotiation"] },
   "sales-cycle-length": { script: "cycle.js", sample: "opportunities.csv", extra: ["--by", "Segment"] },
+  "reverse-funnel": { script: "reverse-funnel.js", sample: "funnel.csv", extra: ["--target", "500000", "--deal-size", "18000", "--start", "2027-01-01", "--reps", "4", "--today", "2026-12-28"] },
+  "pipeline-coverage": {
+    script: "coverage.js",
+    sample: "open-deals.csv",
+    extra: ["--target", "1000000", "--closed-won", "380000", "--win-rate", "25", "--cycle-days", "40", "--avg-deal", "35000", "--period-end", "2027-03-31", "--today", "2027-02-15", "--stage-rates", "Discovery=10,Qualified=15,Proposal=25,Negotiation=45,Contract=70"],
+  },
+  "gtm-systems-scorecard": { script: "scorecard.js", sample: "answers.csv", extra: ["--company", "Larkspur Freight"] },
 };
 const NAMES = Object.keys(SCRIPTS);
 
@@ -46,7 +53,7 @@ function numbersIn(value, found) {
 test("this file covers every script in the repository", () => {
   const withScripts = fs.readdirSync(path.join(root, "skills")).filter((name) => fs.existsSync(path.join(root, "skills", name, "scripts")));
   assert.deepEqual(withScripts.sort(), NAMES.slice().sort());
-  assert.equal(NAMES.length, 10);
+  assert.equal(NAMES.length, 13);
 });
 
 NAMES.forEach((name) => {
@@ -72,14 +79,14 @@ NAMES.forEach((name) => {
   test(`${name}: every number in the text report is in the JSON`, () => {
     const text = runScript(name, input, ...extra, "--limit", "100").out;
     const have = numbersIn(JSON.parse(runScript(name, input, ...extra, "--limit", "100", "--json").out[0]), new Set());
-    // The four newer scripts carry their percentages in the JSON. The six
+    // The seven newer scripts carry their percentages in the JSON. The six
     // older ones carry the counts behind each percentage, and minutes in place
     // of a written-out time such as "17 h 16 min", so those are not compared.
-    const derived = ["territory-balance", "win-loss-summary", "funnel-conversion", "sales-cycle-length"].includes(name) ? /$^/g : /[+-]?\d+(\.\d+)?%|\b\d+(\.\d+)? (d|h|min)\b/g;
+    const derived = ["territory-balance", "win-loss-summary", "funnel-conversion", "sales-cycle-length", "reverse-funnel", "pipeline-coverage", "gtm-systems-scorecard"].includes(name) ? /$^/g : /[+-]?\d+(\.\d+)?%|\b\d+(\.\d+)? (d|h|min)\b/g;
     let checked = 0;
     text.slice(1).forEach((line) => {
       // Wording that is the same for every file, not a result.
-      const cleaned = line.replace(derived, "").replace(/\b90th percentile|dates like 3\/4\/2026|under 10 accounts|fewer than 10 accounts|1 to 1 is even|0\.0% is even|\b\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?|\b\d{2}:\d{2} to \d{2}:\d{2}/g, "");
+      const cleaned = line.replace(derived, "").replace(/\b90th percentile|1 divided by your win rate|"3x" rule of thumb is only right at a 33\.3% win rate|than 3x|\(1 \/ win rate\)|dates like 3\/4\/2026|under 10 accounts|fewer than 10 accounts|1 to 1 is even|0\.0% is even|\b\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?|\b\d{2}:\d{2} to \d{2}:\d{2}/g, "");
       (cleaned.match(/\d[\d,]*(\.\d+)?/g) || []).forEach((shown) => {
         checked++;
         assert.ok(have.has(String(Number(shown.replace(/,/g, "")))), `${name}: ${shown} is in the text and not in the JSON. Line: ${line}`);

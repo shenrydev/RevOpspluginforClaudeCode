@@ -1,0 +1,41 @@
+Deal,Owner,Stage,Amount,Close date,Created date
+Example deal 01,Avery,Discovery,18000,2027-03-26,2027-01-28
+Example deal 02,Avery,Discovery,42000,2027-04-22,2027-02-03
+Example deal 03,Avery,Qualified,30000,2027-03-19,2027-01-12
+Example deal 04,Avery,Qualified,55000,2027-03-30,2026-12-18
+Example deal 05,Avery,Proposal,64000,2027-03-12,2026-12-02
+Example deal 06,Avery,Proposal,27000,2027-02-05,2026-11-20
+Example deal 07,Avery,Negotiation,48000,2027-03-05,2026-11-11
+Example deal 08,Avery,Negotiation,36000,2027-03-24,2026-12-09
+Example deal 09,Avery,Contract sent,52000,2027-02-26,2026-10-29
+Example deal 10,Avery,Qualified,,2027-03-15,2027-01-20
+Example deal 11,Jordan,Discovery,22000,2027-03-31,2027-02-01
+Example deal 12,Jordan,Discovery,15000,2027-05-14,2027-02-10
+Example deal 13,Jordan,Discovery,33000,2027-03-18,2027-01-25
+Example deal 14,Jordan,Qualified,40000,2027-03-22,2027-01-06
+Example deal 15,Jordan,Qualified,26000,2027-04-09,2027-01-29
+Example deal 16,Jordan,Proposal,38000,2027-03-10,2026-12-14
+Example deal 17,Jordan,Proposal,71000,2027-03-29,2026-12-21
+Example deal 18,Jordan,Negotiation,29000,2027-03-03,2026-11-17
+Example deal 19,Jordan,Contract sent,24000,2027-02-22,2026-11-04
+Example deal 20,Jordan,Proposal,31000,,2027-01-08
+Example deal 21,Priya,Discovery,20000,2027-03-25,2027-02-04
+Example deal 22,Priya,Discovery,60000,2027-06-18,2027-02-11
+Example deal 23,Priya,Qualified,35000,2027-03-16,2027-01-14
+Example deal 24,Priya,Qualified,45000,2027-03-31,2027-01-21
+Example deal 25,Priya,Qualified,19000,2027-01-29,2026-11-23
+Example deal 26,Priya,Proposal,58000,2027-03-17,2026-12-07
+Example deal 27,Priya,Proposal,32000,2027-04-15,2027-01-18
+Example deal 28,Priya,Negotiation,66000,2027-03-09,2026-11-09
+Example deal 29,Priya,Negotiation,41000,2027-03-23,2026-12-16
+Example deal 30,Priya,Contract sent,37000,2027-02-19,2026-10-26
+Example deal 31,Mateo,Discovery,25000,2027-03-29,2027-02-08
+Example deal 32,Mateo,Discovery,16000,2027-03-20,2027-01-27
+Example deal 33,Mateo,Qualified,50000,2027-04-30,2027-02-02
+Example deal 34,Mateo,Qualified,28000,2027-03-11,2027-01-05
+Example deal 35,Mateo,Proposal,44000,2027-03-26,2026-12-28
+Example deal 36,Mateo,Proposal,23000,2027-02-08,2026-11-30
+Example deal 37,Mateo,Negotiation,54000,2027-03-15,2026-11-25
+Example deal 38,Mateo,Negotiation,30000,2027-03-04,2026-12-01
+Example deal 39,Mateo,Contract sent,46000,2027-03-01,2026-11-02
+Example deal 40,Mateo,Proposal,39000,2027-03-19,2027-01-11

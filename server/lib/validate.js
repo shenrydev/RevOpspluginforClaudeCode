@@ -6,11 +6,21 @@
 
 const { UsageError, show } = require("./common.js");
 
+// The most keys an error message lists for an object inside the arguments.
+const LISTED_KEYS = 6;
+
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function checkValue(value, rule, name) {
+  // A fixed list of allowed values. The value must be one of them exactly,
+  // so the text "1" is not the number 1.
+  if (rule.enum !== undefined) {
+    if (!rule.enum.includes(value)) throw new UsageError(`${name} must be one of: ${rule.enum.map((allowed) => JSON.stringify(allowed)).join(", ")}.`);
+    return value;
+  }
+  if (rule.type === "object") return checkObject(rule, value, name);
   if (rule.type === "string") {
     if (typeof value !== "string") throw new UsageError(`${name} must be text.`);
     if (value.includes("\u0000")) throw new UsageError(`${name} cannot contain a NUL character.`);
@@ -40,25 +50,34 @@ function checkValue(value, rule, name) {
   throw new Error(`The schema for ${name} uses a type this server does not check.`);
 }
 
-// Returns a new object that holds only the arguments the schema names, each
-// one checked. Throws a UsageError that says what is wrong.
-function checkArguments(schema, given) {
-  if (!isPlainObject(given)) throw new UsageError("The arguments must be an object.");
+// Checks an object against a schema that names every key it may hold.
+// name: what to call the object in a message, or nothing for the arguments
+// themselves. Returns a new object with no prototype that holds only the
+// keys the schema names, each one checked.
+function checkObject(schema, given, name) {
+  if (!isPlainObject(given)) throw new UsageError(name ? `${name} must be an object.` : "The arguments must be an object.");
   const allowed = Object.keys(schema.properties);
   Object.keys(given).forEach((key) => {
     if (!Object.hasOwn(schema.properties, key)) {
-      throw new UsageError(`Unknown argument ${show(key, 60)}. The arguments are: ${allowed.join(", ")}.`);
+      if (!name) throw new UsageError(`Unknown argument ${show(key, 60)}. The arguments are: ${allowed.join(", ")}.`);
+      throw new UsageError(`Unknown key ${show(key, 60)} in ${name}. Its keys are: ${allowed.slice(0, LISTED_KEYS).join(", ")}${allowed.length > LISTED_KEYS ? `, and ${allowed.length - LISTED_KEYS} more` : ""}.`);
     }
   });
   const checked = Object.create(null);
   allowed.forEach((key) => {
     if (!Object.hasOwn(given, key) || given[key] === undefined) return;
-    checked[key] = checkValue(given[key], schema.properties[key], key);
+    checked[key] = checkValue(given[key], schema.properties[key], name ? `${name}.${key}` : key);
   });
   (schema.required || []).forEach((key) => {
-    if (!Object.hasOwn(checked, key)) throw new UsageError(`The ${key} argument is required.`);
+    if (!Object.hasOwn(checked, key)) throw new UsageError(name ? `${name} needs the key ${key}.` : `The ${key} argument is required.`);
   });
   return checked;
+}
+
+// Returns a new object that holds only the arguments the schema names, each
+// one checked. Throws a UsageError that says what is wrong.
+function checkArguments(schema, given) {
+  return checkObject(schema, given, "");
 }
 
 module.exports = { checkArguments, isPlainObject };

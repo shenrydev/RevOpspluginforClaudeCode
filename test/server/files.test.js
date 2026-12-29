@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.4.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.5.0. Only the paths differ.
 // The root folder check: what can be read, and everything that cannot.
 const test = require("node:test");
 const assert = require("node:assert/strict");

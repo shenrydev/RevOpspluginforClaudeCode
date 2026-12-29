@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.4.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.5.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

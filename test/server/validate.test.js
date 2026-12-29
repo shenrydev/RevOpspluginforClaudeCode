@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.4.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.5.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { checkArguments, isPlainObject } = require("../../server/lib/validate.js");
@@ -112,4 +112,72 @@ test("isPlainObject", () => {
   assert.equal(isPlainObject([]), false);
   assert.equal(isPlainObject(null), false);
   assert.equal(isPlainObject("x"), false);
+});
+
+// A schema with a list of numbers, a fixed list of values and an object
+// inside it, as reverse_funnel and systems_scorecard use.
+const NESTED = {
+  type: "object",
+  properties: {
+    rates: { type: "array", items: { type: "number", exclusiveMinimum: 0, maximum: 100 }, minItems: 1, maxItems: 3 },
+    pick: { enum: [0, 1, "n"] },
+    answers: {
+      type: "object",
+      properties: { "q-one": { enum: [0, 1, 2, 3, "n", "x"] }, "q-two": { enum: [0, 1, 2, 3, "n", "x"] }, a: { type: "string", maxLength: 3 }, b: { type: "integer", minimum: 0, maximum: 9 }, c: { enum: [1] }, d: { enum: [1] }, e: { enum: [1] }, f: { enum: [1] } },
+      required: [],
+      additionalProperties: false,
+    },
+    strict: { type: "object", properties: { must: { type: "boolean" } }, required: ["must"], additionalProperties: false },
+  },
+  required: [],
+  additionalProperties: false,
+};
+const refusesNested = (given, pattern) =>
+  assert.throws(() => checkArguments(NESTED, given), (error) => {
+    assert.ok(error instanceof UsageError, String(error && error.stack));
+    assert.match(error.message, pattern);
+    return true;
+  });
+
+test("a list of numbers is checked item by item", () => {
+  assert.deepEqual(checkArguments(NESTED, { rates: [25, 0.5, 100] }).rates, [25, 0.5, 100]);
+  refusesNested({ rates: [25, "40"] }, /rates item 2 must be a number, written without quotes/);
+  refusesNested({ rates: [0] }, /rates item 1 must be above 0/);
+  refusesNested({ rates: [100.01] }, /rates item 1 must be 100 or less/);
+  refusesNested({ rates: [1, 2, 3, 4] }, /rates can hold at most 3 items/);
+  refusesNested({ rates: [null] }, /rates item 1 must be a number/);
+  refusesNested({ rates: [[1]] }, /rates item 1 must be a number/);
+  refusesNested({ rates: json("[1e999]") }, /rates item 1 must be a number/);
+});
+
+test("a value from a fixed list must be one of them exactly", () => {
+  assert.equal(checkArguments(NESTED, { pick: 0 }).pick, 0);
+  assert.equal(checkArguments(NESTED, { pick: "n" }).pick, "n");
+  ["0", "1", 2, "N", null, true, false, [0], {}, 0.5, ""].forEach((pick) => refusesNested({ pick }, /^pick must be one of: 0, 1, "n"\.$/));
+});
+
+test("an object inside the arguments holds only the keys its schema names", () => {
+  const checked = checkArguments(NESTED, { answers: { "q-two": "x", "q-one": 3, b: 9 } });
+  assert.deepEqual(Object.assign({}, checked.answers), { "q-one": 3, "q-two": "x", b: 9 });
+  assert.equal(Object.getPrototypeOf(checked.answers), null);
+  assert.deepEqual(Object.keys(checkArguments(NESTED, { answers: {} }).answers), []);
+  [null, [], "x", 3, true].forEach((answers) => refusesNested({ answers }, /^answers must be an object\.$/));
+  refusesNested({ answers: { "q-one": 4 } }, /^answers\.q-one must be one of: 0, 1, 2, 3, "n", "x"\.$/);
+  refusesNested({ answers: { a: "long" } }, /^answers\.a can be at most 3 characters\.$/);
+  refusesNested({ answers: { b: 10 } }, /^answers\.b must be 9 or less\.$/);
+  refusesNested({ answers: { "q-three": 1 } }, /^Unknown key q-three in answers\. Its keys are: q-one, q-two, a, b, c, d, and 2 more\.$/);
+  refusesNested({ answers: { "bad\u001b[31mkey": 1 } }, /Unknown key bad \[31mkey in answers/);
+  refusesNested({ strict: {} }, /^strict needs the key must\.$/);
+  assert.deepEqual(Object.assign({}, checkArguments(NESTED, { strict: { must: false } }).strict), { must: false });
+});
+
+test("an object inside the arguments refuses __proto__ and constructor, takes no inherited key and pollutes nothing", () => {
+  refusesNested(json('{"answers":{"__proto__":{"q-one":3}}}'), /Unknown key __proto__ in answers/);
+  refusesNested(json('{"answers":{"constructor":{"prototype":{"polluted":true}}}}'), /Unknown key constructor in answers/);
+  refusesNested(json('{"answers":{"hasOwnProperty":1}}'), /Unknown key hasOwnProperty in answers/);
+  const inherited = Object.create({ "q-one": 3 });
+  assert.deepEqual(Object.keys(checkArguments(NESTED, { answers: inherited }).answers), []);
+  assert.equal({}.polluted, undefined);
+  assert.equal({}["q-one"], undefined);
+  assert.equal(Object.prototype.polluted, undefined);
 });

@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.4.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.5.0. Only the paths differ.
 // The ignore list of find_duplicates and the explain_match tool, called the
 // way the protocol layer calls them.
 const test = require("node:test");
