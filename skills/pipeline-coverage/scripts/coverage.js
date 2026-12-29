@@ -54,7 +54,10 @@ Options:
                             "Proposal=25,Negotiation=45". A stage that is not
                             listed uses --win-rate.
   --today YYYY-MM-DD        The day to count from. Default: this machine's date.
-  --day-first               Read 3/4/2027 as 3 April, not March 4.
+  --day-first               Read 3/4/2027 as 3 April, not March 4. Without it
+                            the order is worked out from the dates in the
+                            file: day first only when a first number is above
+                            12 and no second number is, otherwise month first.
   --limit <n>               Deals to check to print. Default 10.
   --out <file.csv>          Save every open deal with "Counted as",
                             "Win rate %", "Weighted amount" and "To check" columns.
@@ -70,6 +73,10 @@ Cannot close in time: the close date is after the period ends, or the created
 date plus the average sales cycle is after the period ends. Those deals are
 left out of usable pipeline. A row in a stage named closed, won or lost is
 left out altogether, because it is not open pipeline.
+Amounts may carry a currency sign or code and either decimal mark: $12,500.00,
+12 500, 1.250,50, EUR 2000. Dates may be 2027-03-09, 2027/03/09, 3/9/2027,
+3.9.27, 9 Mar 2027 or March 9, 2027. A time after a date is ignored. A row
+whose amount or date cannot be read, such as an amount of 25%, is skipped.
 This is arithmetic on your own numbers. It is an estimate, not a forecast.
 The input file is never changed. Nothing is sent anywhere.
 Exit codes: 0 done, 2 could not run.`;
@@ -115,6 +122,99 @@ function money(value) {
 
 function rateText(value) {
   return c.count(value) + "%";
+}
+
+// The amount and date readers below follow the rules of the Pipeline Coverage
+// Calculator, so the same file gives the same totals in both.
+
+// Reads an amount as typed or exported: "$12,500.00", "12 500", "1.250,50",
+// "EUR 2000", "1'000". Returns a number of zero or more, or null for text
+// that is not a plain amount, such as "25%", "-50", "(500)" or "1e5".
+function readAmount(value) {
+  let text = String(value).replace(/[\s\u00a0\u202f']/g, "");
+  if (text === "" || text.length > 40) return null;
+  // A currency sign or a three letter code may sit at either end.
+  text = text.replace(/^(?:[A-Z]{1,3})?[$\u20ac\u00a3\u00a5]?/, "").replace(/[$\u20ac\u00a3\u00a5]?(?:[A-Z]{3})?$/, "");
+  if (!/^[\d.,]+$/.test(text) || !/\d/.test(text)) return null;
+  const lastDot = text.lastIndexOf(".");
+  const lastComma = text.lastIndexOf(",");
+  let plain = text;
+  if (lastDot !== -1 && lastComma !== -1) {
+    // Both are there: the one that comes last is the decimal mark.
+    const decimal = lastDot > lastComma ? "." : ",";
+    const pieces = text.split(decimal);
+    if (pieces.length !== 2) return null;
+    plain = pieces[0].split(decimal === "." ? "," : ".").join("") + "." + pieces[1];
+  } else if (lastComma !== -1) {
+    // "1,250,000" groups thousands. "1,5" is one and a half.
+    if (/^\d{1,3}(,\d{3})+$/.test(text)) plain = text.split(",").join("");
+    else if (/^\d+,\d{1,2}$/.test(text)) plain = text.replace(",", ".");
+    else return null;
+  } else if (lastDot !== -1) {
+    // "1.234.567" groups thousands. One dot alone is a decimal point.
+    if (/^\d{1,3}(\.\d{3}){2,}$/.test(text)) plain = text.split(".").join("");
+    else if (!/^\d*\.\d*$/.test(text)) return null;
+  }
+  const number = Number(plain);
+  return Number.isFinite(number) && number >= 0 && number <= MAX_MONEY ? number : null;
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+// Two short numbers and a year, such as 03/04/2027, 3-4-27 or 3.4.2027.
+const SHORT_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?:[T ,].*)?$/;
+
+// The count of days from 1970 of a real calendar date from 1990 to 2100, or null.
+function toDay(year, month, day) {
+  if (!(year >= 1990 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31)) return null;
+  const ms = Date.UTC(year, month - 1, day);
+  const check = new Date(ms);
+  if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return Math.round(ms / c.DAY);
+}
+
+// The month a name stands for, by its first three letters, or 0.
+const monthOf = (name) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+
+// Reads a date as a count of days from 1970, or null for text that is not a
+// date. A time after the date is ignored. These forms are read:
+//   2027-03-09   2027/03/09   2027.03.09   2027-03-09T14:05:00Z
+//   3/9/2027     3-9-2027     3.9.27       (9/3/2027 with dayFirst)
+//   9 Mar 2027   9-Mar-2027   March 9, 2027
+function readDay(value, dayFirst) {
+  const text = String(value).trim();
+  if (text === "" || text.length > 40) return null;
+  let found = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ].*)?$/.exec(text);
+  if (found) return toDay(Number(found[1]), Number(found[2]), Number(found[3]));
+  found = SHORT_DATE.exec(text);
+  if (found) {
+    // A year of two digits is in this century.
+    const year = Number(found[3]) + (found[3].length === 2 ? 2000 : 0);
+    return dayFirst ? toDay(year, Number(found[2]), Number(found[1])) : toDay(year, Number(found[1]), Number(found[2]));
+  }
+  found = /^(\d{1,2})[ -]([A-Za-z]{3,9})\.?[ ,-]+(\d{4})$/.exec(text);
+  if (found) return toDay(Number(found[3]), monthOf(found[2]), Number(found[1]));
+  found = /^([A-Za-z]{3,9})\.? (\d{1,2}),? (\d{4})$/.exec(text);
+  if (found) return toDay(Number(found[3]), monthOf(found[1]), Number(found[2]));
+  return null;
+}
+
+// Looks at the dates written as two short numbers and a year. Returns
+// { dayFirst, settled }. The day comes first only when a first number is
+// above 12 and no second number is. settled is false when such dates are
+// there and none shows which number is the day, so month first is assumed.
+function dayOrder(values) {
+  let dayFirst = false;
+  let monthFirst = false;
+  let seen = false;
+  values.forEach((value) => {
+    const found = SHORT_DATE.exec(String(value).trim());
+    if (!found) return;
+    seen = true;
+    if (Number(found[1]) > 12) dayFirst = true;
+    if (Number(found[2]) > 12) monthFirst = true;
+  });
+  if (dayFirst && !monthFirst) return { dayFirst: true, settled: true };
+  return { dayFirst: false, settled: !seen || (monthFirst && !dayFirst) };
 }
 
 // An amount typed on the command line: a number of zero or more.
@@ -203,6 +303,14 @@ function analyse(table, options) {
   const met = closed >= target;
   const rate = winRate / 100;
   const cell = (row, key) => (columns[key] === -1 ? "" : row[columns[key]].trim());
+  // The order of day and month is day first when asked. Otherwise it is
+  // worked out from every date in the file.
+  let order = { dayFirst: true, settled: true };
+  if (!options.dayFirst) {
+    const dates = [];
+    table.rows.forEach((row) => ["closeDate", "created"].forEach((key) => columns[key] !== -1 && dates.push(row[columns[key]])));
+    order = dayOrder(dates);
+  }
   const skipped = { amount: 0, closeDate: 0, created: 0 };
   let closedLeftOut = 0;
   const deals = [];
@@ -220,16 +328,14 @@ function analyse(table, options) {
     if (columns.stage !== -1 && CLOSED_STAGE.test(stageName)) return void closedLeftOut++;
     // A blank amount counts as zero and is flagged. One that cannot be read skips the row.
     const amountText = cell(row, "amount");
-    const amount = amountText === "" ? null : c.parseNumber(amountText);
-    if (amountText !== "" && (amount === null || amount < 0 || amount > MAX_MONEY)) return void skipped.amount++;
+    const amount = amountText === "" ? null : readAmount(amountText);
+    if (amountText !== "" && amount === null) return void skipped.amount++;
     const closeText = cell(row, "closeDate");
-    const closeDate = closeText === "" ? null : c.parseDate(closeText, options.dayFirst);
-    if (closeText !== "" && !closeDate) return void skipped.closeDate++;
+    const closeDay = closeText === "" ? null : readDay(closeText, order.dayFirst);
+    if (closeText !== "" && closeDay === null) return void skipped.closeDate++;
     const createdText = cell(row, "created");
-    const createdDate = createdText === "" ? null : c.parseDate(createdText, options.dayFirst);
-    if (createdText !== "" && !createdDate) return void skipped.created++;
-    const closeDay = closeDate ? c.dayNumber(closeDate) : null;
-    const createdDay = createdDate ? c.dayNumber(createdDate) : null;
+    const createdDay = createdText === "" ? null : readDay(createdText, order.dayFirst);
+    if (createdText !== "" && createdDay === null) return void skipped.created++;
     const value = amount === null ? 0 : amount;
     const ownerName = cell(row, "owner") || NO_OWNER;
     open += value;
@@ -341,6 +447,9 @@ function analyse(table, options) {
     todayFromMachine,
     periodEnd: periodEnd.text,
     daysLeft,
+    dayFirst: order.dayFirst,
+    dayFirstAsked: Boolean(options.dayFirst),
+    datesSettled: order.settled,
     target,
     closed,
     winRate,
@@ -426,6 +535,8 @@ function body(file, options, session) {
         todayFromMachine: result.todayFromMachine,
         periodEnd: result.periodEnd,
         daysLeft: result.daysLeft,
+        datesReadDayFirst: result.dayFirst,
+        dateOrderSettled: result.datesSettled,
         columns,
         inputs: { target: result.target, closedWon: result.closed, winRate: result.winRate, cycleDays: result.cycleDays, avgDeal: result.avgDeal, stageRates: result.stageRates },
         stageRatesNotInFile: result.stageRatesNotInFile,
@@ -489,6 +600,8 @@ function body(file, options, session) {
     ].filter(Boolean);
     out(`Skipped: ${c.plural(result.skippedTotal, "row", "rows")} (${parts.join(", ")}). Every number below is for the other ${c.count(result.deals.length)}.`);
   }
+  if (result.dayFirst && !result.dayFirstAsked) out("Dates such as 25/03/2027 were read day first, because a first number in the file is above 12 and no second number is.");
+  if (!result.datesSettled) out("Dates such as 03/04/2027 were read month first. No date in the file shows which number is the day. Pass --day-first if the day comes first.");
   const ownRates = result.stageRates.map((entry) => `${c.show(entry.name, 40)} ${rateText(entry.rate)}`);
   out(`Win rate: ${rateText(result.winRate)}${ownRates.length > 0 ? `. Stage rates: ${ownRates.join(", ")}` : ". No stage rates were given, so every stage uses it."}`);
   if (result.stageRatesNotInFile.length > 0) out(`Stage rates not used: ${result.stageRatesNotInFile.map((name) => c.show(name, 40)).join(", ")}. No open deal in the file is in a stage with that name.`);
@@ -575,5 +688,5 @@ function body(file, options, session) {
 }
 
 const run = c.runner(SPEC, HELP, body);
-module.exports = { run, analyse, verdict, stageRateList, COLUMNS };
+module.exports = { run, analyse, verdict, stageRateList, readAmount, readDay, dayOrder, COLUMNS };
 if (require.main === module) c.main(run);

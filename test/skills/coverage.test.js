@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { run, stageRateList } = require("../../skills/pipeline-coverage/scripts/coverage.js");
+const { run, stageRateList, readAmount, readDay, dayOrder } = require("../../skills/pipeline-coverage/scripts/coverage.js");
 const csv = require("../../skills/pipeline-coverage/scripts/csv.js");
 
 const script = path.join(__dirname, "..", "..", "skills", "pipeline-coverage", "scripts", "coverage.js");
@@ -356,4 +356,176 @@ test("it runs from the command line, prints help, and needs a file", () => {
   const none = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(none.status, 2);
   assert.match(none.stderr, /Usage:/);
+});
+
+// A file of amounts and dates as real exports write them. Every expected value
+// below was taken from running the Pipeline Coverage Calculator's own reader
+// on the same text, so the two give the same totals.
+const MESSY = [
+  "Deal,Stage,Amount,Close Date,Created Date",
+  "A,Proposal,\"$12,500.00\",2027-03-10,2027-01-05",
+  "B,Proposal,12 500,2027/03/12,",
+  "C,Proposal,\"1.250,50\",25/03/2027,05/01/2027",
+  "D,Proposal,\"1,5\",10.03.27,",
+  "E,Proposal,EUR 2000,10 Mar 2027,",
+  "F,Proposal,2000USD,\"March 10, 2027\",",
+  "G,Proposal,1.234.567,10-Mar-2027,",
+  "H,Proposal,1.234,2027-03-10T09:30:00Z,",
+  "I,Proposal,25%,2027-03-10,",
+  "J,Proposal,-50,2027-03-10,",
+  "K,Proposal,1'000,2027-03-10 14:05,",
+  "L,Proposal,.5,3/4/2027 2:05 PM,",
+  "M,Proposal,\"12,34,567\",2027-03-10,",
+  "N,Proposal,\u00a3300,1 April 2027,",
+  "O,Proposal,100,2027-02-30,",
+  "P,Proposal,100,31/12/1989,",
+  "Q,Proposal,,2027-03-10,",
+  "R,7 - Closed Won,500,2027-03-10,",
+  "S,Proposal,\u00a55000,Sept 5 2027,",
+  "T,Proposal,1e5,2027-03-10,",
+  "U,Proposal,\"$ 1,000\",2027-03-10,2027-13-01",
+  "V,Proposal,\"1,000,000\",,1/2/27",
+  "W,Negotiation,750.25,2027.03.09,28-02-2027",
+  "X,Deal Won,300,2027-03-10,",
+  "Y,Proposal,(500),2027-03-10,",
+  "Z,Proposal,40,next week,",
+].join("\n") + "\n";
+// Each amount cell with what the calculator reads, null when it refuses the cell.
+const AMOUNT_CELLS = [
+  ["$12,500.00", 12500],
+  ["12 500", 12500],
+  ["1.250,50", 1250.5],
+  ["1,5", 1.5],
+  ["EUR 2000", 2000],
+  ["2000USD", 2000],
+  ["1.234.567", 1234567],
+  ["1.234", 1.234],
+  ["25%", null],
+  ["-50", null],
+  ["1'000", 1000],
+  [".5", 0.5],
+  ["5.", 5],
+  ["12,34,567", null],
+  ["\u00a3300", 300],
+  ["\u00a55000", 5000],
+  ["1e5", null],
+  ["$ 1,000", 1000],
+  ["1,000,000", 1000000],
+  ["(500)", null],
+  ["0", 0],
+  ["\u20ac1.000,5", 1000.5],
+  ["1,234.5", 1234.5],
+  ["1,23", 1.23],
+  ["1,234", 1234],
+  ["US$40", 40],
+  ["1 000 000,75", 1000000.75],
+  [".", null],
+  ["$", null],
+  ["12.5.1", null],
+  ["1,000.50.2", null],
+  ["9999999999999", null],
+  ["1000000000000", 1000000000000],
+  ["abc", null],
+  ["12 USD", 12],
+  ["CHF 1'250.50", 1250.5],
+  ["1\u00a0500", 1500],
+  ["1\u202f500", 1500],
+  ["0x10", null],
+  ["+5", null],
+  ["\u0661\u0662\u0663", null],
+];
+// Each date cell with the day read month first and day first.
+const DATE_CELLS = [
+  ["2027-03-10", "2027-03-10", "2027-03-10"],
+  ["2027/03/12", "2027-03-12", "2027-03-12"],
+  ["2027.03.09", "2027-03-09", "2027-03-09"],
+  ["2027-3-9", "2027-03-09", "2027-03-09"],
+  ["25/03/2027", null, "2027-03-25"],
+  ["3/4/2027", "2027-03-04", "2027-04-03"],
+  ["10.03.27", "2027-10-03", "2027-03-10"],
+  ["3-4-27", "2027-03-04", "2027-04-03"],
+  ["10 Mar 2027", "2027-03-10", "2027-03-10"],
+  ["10-Mar-2027", "2027-03-10", "2027-03-10"],
+  ["March 10, 2027", "2027-03-10", "2027-03-10"],
+  ["Sept 5 2027", "2027-09-05", "2027-09-05"],
+  ["1 April 2027", "2027-04-01", "2027-04-01"],
+  ["Mar. 9, 2027", "2027-03-09", "2027-03-09"],
+  ["2027-03-10T09:30:00Z", "2027-03-10", "2027-03-10"],
+  ["2027-03-10 14:05", "2027-03-10", "2027-03-10"],
+  ["3/4/2027 2:05 PM", "2027-03-04", "2027-04-03"],
+  ["3/4/2027, 14:05", "2027-03-04", "2027-04-03"],
+  ["2027-02-30", null, null],
+  ["31/12/1989", null, null],
+  ["1/1/2101", null, null],
+  ["2027-13-01", null, null],
+  ["13/13/2027", null, null],
+  ["next week", null, null],
+  ["20270310", null, null],
+  ["10 Foo 2027", null, null],
+  ["Mar 10 27", null, null],
+  ["2028-02-29", "2028-02-29", "2028-02-29"],
+  ["2027-02-29", null, null],
+  ["0/1/2027", null, null],
+  ["1/0/2027", null, null],
+  ["2027-03-10x", null, null],
+];
+
+test("amounts and dates are read by the rules of the Pipeline Coverage Calculator, cell by cell", () => {
+  AMOUNT_CELLS.forEach(([cell, expected]) => assert.equal(readAmount(cell), expected, `amount ${JSON.stringify(cell)}`));
+  const iso = (day) => (day === null ? null : new Date(day * 86400000).toISOString().slice(0, 10));
+  DATE_CELLS.forEach(([cell, monthFirst, dayFirst]) => {
+    assert.equal(iso(readDay(cell, false)), monthFirst, `date ${cell} month first`);
+    assert.equal(iso(readDay(cell, true)), dayFirst, `date ${cell} day first`);
+  });
+  // A percent is not an amount, and a very long cell costs nothing to refuse.
+  assert.equal(readAmount("25%"), null);
+  assert.equal(readAmount("1".repeat(41)), null);
+  assert.equal(readDay("2027-03-10 " + "x".repeat(40), false), null);
+  // The order of day and month is worked out from the whole file.
+  assert.deepEqual(dayOrder(["2027-03-10", "", "10 Mar 2027"]), { dayFirst: false, settled: true });
+  assert.deepEqual(dayOrder(["3/4/2027", "25/03/2027"]), { dayFirst: true, settled: true });
+  assert.deepEqual(dayOrder(["3/4/2027", "03/25/2027"]), { dayFirst: false, settled: true });
+  assert.deepEqual(dayOrder(["3/4/2027", "5-6-27"]), { dayFirst: false, settled: false });
+  assert.deepEqual(dayOrder(["25/03/2027", "03/25/2027"]), { dayFirst: false, settled: false });
+});
+
+test("a messy export gives the totals the Pipeline Coverage Calculator gives for the same file", (t) => {
+  const file = fileWith(t, MESSY, "messy.csv");
+  // With no order given the file settles it: 25/03/2027 can only be day first.
+  [[], ["--day-first"]].forEach((extra) => {
+    const data = json(file, ...BASE, "--cycle-days", "10", ...extra);
+    assert.equal(data.openDeals, 15);
+    assert.equal(data.openPipeline, 2271870.98);
+    assert.equal(data.closedLeftOut, 2);
+    assert.deepEqual(data.skipped, { total: 9, amount: 5, closeDate: 3, created: 1 });
+    assert.equal(data.datesReadDayFirst, true);
+    assert.equal(data.dateOrderSettled, true);
+    // Deals that close after 31 March: rows 13, 15 and 20.
+    assert.deepEqual(data.cannotCloseInTime, { total: { deals: 3, amount: 5300.5 }, closeDateAfterPeriod: { deals: 3, amount: 5300.5 }, createdTooRecently: { deals: 0, amount: 0 } });
+    assert.deepEqual(data.dealsToCheck.list.map((deal) => [deal.row, deal.closeDate, deal.problems]), [[18, "2027-03-10", ["No amount"]], [23, null, ["No close date"]]]);
+  });
+  const text = coverage(file, ...BASE);
+  assert.match(text.out, /^Rows: 26 \(15 open deals, 2 left out as closed, 9 skipped\)$/m);
+  assert.match(text.out, /^Skipped: 9 rows \(5 with an amount that could not be read, 3 with a close date that could not be read, 1 with a created date that could not be read\)/m);
+  assert.match(text.out, /^Dates such as 25\/03\/2027 were read day first, because a first number in the file is above 12 and no second number is\.$/m);
+  assert.doesNotMatch(coverage(file, ...BASE, "--day-first").out, /were read/);
+  // A file that cannot settle the order is read month first, and the report says so.
+  const unsettled = fileWith(t, HEADER + "A,Proposal,100,3/4/2027,,Ada\n");
+  assert.match(coverage(unsettled, ...BASE).out, /^Dates such as 03\/04\/2027 were read month first\. No date in the file shows which number is the day\. Pass --day-first if the day comes first\.$/m);
+  assert.equal(json(unsettled, ...BASE).dateOrderSettled, false);
+  assert.equal(json(unsettled, ...BASE).datesReadDayFirst, false);
+  assert.doesNotMatch(coverage(unsettled, ...BASE, "--day-first").out, /were read/);
+  // A percent in the amount column is skipped, not read as 25.
+  const percent = json(fileWith(t, HEADER + "A,Proposal,25%,,,Ada\nB,Proposal,100,,,Ada\n"), ...BASE);
+  assert.equal(percent.openPipeline, 100);
+  assert.equal(percent.skipped.amount, 1);
+});
+
+test("numbered and worded closed stages are left out, the same as the server tool and the calculator", (t) => {
+  const data = json(fileWith(t, "Stage,Amount\nProposal,100\n7 - Closed Won,500\nDeal Won,300\nClosed Lost,50\nWon - verbal,70\n"), ...BASE);
+  assert.equal(data.openDeals, 1);
+  assert.equal(data.closedLeftOut, 4);
+  assert.equal(data.openPipeline, 100);
+  assert.equal(data.weightedPipeline, 50);
+  assert.equal(data.shortOfTarget, 950);
 });

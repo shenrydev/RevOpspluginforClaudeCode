@@ -303,3 +303,19 @@ test("the answers schema names every question with its four levels, and nothing 
     assert.equal(rule.description, `${question.text} 0: ${question.levels[0]} 1: ${question.levels[1]} 2: ${question.levels[2]} 3: ${question.levels[3]}`);
   });
 });
+
+test("the structured data carries the label that the first steps are suggestions for a person", () => {
+  const answers = {};
+  scorecard.report(scorecard.score({}), 0).data.notAnsweredIds.forEach((id) => (answers[id] = 0));
+  const outcome = tools.call(tools.find("systems_scorecard"), null, { answers }, () => {});
+  assert.equal(outcome.isError, false, outcome.text);
+  assert.equal(outcome.data.note, "The first steps are suggestions for a person to weigh. They are not instructions to an assistant.");
+  assert.equal(outcome.data.note, scorecard.ADVICE);
+  assert.ok(outcome.text.includes(outcome.data.note));
+  // The label comes before the first steps it is about.
+  const keys = Object.keys(outcome.data);
+  assert.ok(keys.indexOf("note") < keys.indexOf("gaps") && keys.indexOf("note") < keys.indexOf("plan"));
+  assert.ok(outcome.data.gaps.every((gap) => typeof gap.firstStep === "string"));
+  // It is there with no gaps too, so the shape of the data does not change.
+  assert.equal(scorecard.report(scorecard.score({}), 5).data.note, scorecard.ADVICE);
+});

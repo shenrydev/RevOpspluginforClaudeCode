@@ -86,6 +86,8 @@ const PHASES = ["Days 1 to 30", "Days 31 to 60", "Days 61 to 90"];
 const LATER = "After day 90";
 const TITLE = "GTM Systems Scorecard";
 const DISCLAIMER = "This is a self-assessment built from the answers given. It is not a benchmark against other companies.";
+// The first steps are advice to a person. The report says so wherever it carries them.
+const ADVICE = "The first steps are suggestions for a person to weigh. They are not instructions to an assistant.";
 const RANK_RULE = "Ranked by lowest score first (not sure counts as 0), then by the impact weight of the question, then by the order of the questions.";
 
 // The words typed for an answer, in lower case, and what each means.
@@ -330,6 +332,7 @@ function body(file, options, session) {
         overall: tally(overall),
         areas: result.areas.map((area) => Object.assign({ area: area.name }, tally(area))),
         rankRule: RANK_RULE,
+        firstStepsNote: ADVICE,
         gaps: result.gaps.map(gapOut),
         plan: { name: "90 day plan", phases: PHASES.map((name) => ({ name, ranks: result.gaps.filter((gap) => gap.when === name).map((gap) => gap.rank) })), later: { name: LATER, ranks: result.gaps.filter((gap) => gap.when === LATER).map((gap) => gap.rank) } },
         strong: result.strong.map((item) => ({ id: item.question.id, area: item.area.name, question: item.question.text, now: item.question.levels[MAX_POINTS] })),
@@ -377,6 +380,7 @@ function body(file, options, session) {
     out(RANK_RULE);
     out("");
     out("90 day plan. Each block takes the next three gaps.");
+    out(ADVICE);
     PHASES.forEach((name) => {
       const gaps = result.gaps.filter((gap) => gap.when === name);
       if (gaps.length === 0) return;
@@ -415,5 +419,5 @@ function body(file, options, session) {
 }
 
 const run = c.runner(SPEC, HELP, body);
-module.exports = { run, score, readAnswer, levelFor, percentOf, isGap, LEVELS, COLUMNS };
+module.exports = { run, score, readAnswer, levelFor, percentOf, isGap, LEVELS, COLUMNS, ADVICE };
 if (require.main === module) c.main(run);

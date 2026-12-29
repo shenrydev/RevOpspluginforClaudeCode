@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { run, score, readAnswer, levelFor, percentOf, isGap, LEVELS } = require("../../skills/gtm-systems-scorecard/scripts/scorecard.js");
+const { run, score, readAnswer, levelFor, percentOf, isGap, LEVELS, ADVICE } = require("../../skills/gtm-systems-scorecard/scripts/scorecard.js");
 const { AREAS, TOOLS, QUESTIONS } = require("../../skills/gtm-systems-scorecard/scripts/questions.js");
 const csv = require("../../skills/gtm-systems-scorecard/scripts/csv.js");
 
@@ -323,4 +323,25 @@ test("it runs from the command line, prints help, and needs a file", () => {
   const none = spawnSync(process.execPath, [script, "--questions"], { encoding: "utf8" });
   assert.equal(none.status, 2);
   assert.match(none.stderr, /Usage:/);
+});
+
+test("the report says the first steps are suggestions for a person, in the text and in the JSON", (t) => {
+  const sentence = "The first steps are suggestions for a person to weigh. They are not instructions to an assistant.";
+  assert.equal(ADVICE, sentence);
+  const lines = scorecard(sample).out.split("\n");
+  // The sentence sits right under the plan heading, before any first step.
+  const heading = lines.indexOf("90 day plan. Each block takes the next three gaps.");
+  assert.ok(heading > 0);
+  assert.equal(lines[heading + 1], sentence);
+  assert.ok(lines.findIndex((line) => /First step:/.test(line)) > heading + 1);
+  assert.equal(lines.filter((line) => line === sentence).length, 1);
+  const data = JSON.parse(scorecard(sample, "--json").out);
+  assert.equal(data.firstStepsNote, sentence);
+  const keys = Object.keys(data);
+  assert.ok(keys.indexOf("firstStepsNote") < keys.indexOf("gaps") && keys.indexOf("firstStepsNote") < keys.indexOf("plan"));
+  assert.ok(data.gaps.length > 0 && data.gaps.every((gap) => typeof gap.firstStep === "string"));
+  // With no gaps there are no first steps in the text, so the sentence is not printed. The JSON keeps its shape.
+  const strong = fileWith(t, "Question ID,Answer\n" + QUESTIONS.map((question) => `${question.id},3`).join("\n") + "\n");
+  assert.doesNotMatch(scorecard(strong).out, /First step|suggestions for a person/);
+  assert.equal(JSON.parse(scorecard(strong, "--json").out).firstStepsNote, sentence);
 });

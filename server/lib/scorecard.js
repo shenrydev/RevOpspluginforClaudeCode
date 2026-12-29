@@ -169,6 +169,8 @@ function report(result, limit) {
     overall: numbers(overall),
     areas: result.areas.map((area) => Object.assign({ area: area.name, questions: area.questions }, numbers(area))),
     levels: LEVELS.map((level) => ({ level: level.name, fromPercent: level.min, toPercent: level.max })),
+    // The same label the text carries, for a client that reads only the data.
+    note: ADVICE,
     gaps: shownGaps.map((gap) => {
       const tool = toolFor(gap.question);
       return {

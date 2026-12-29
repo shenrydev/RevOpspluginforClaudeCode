@@ -40,6 +40,27 @@ function dayOf(value, argument) {
   return c.dayNumber(date);
 }
 
+// What the caller typed (the target, the deal size and each rate) is shown
+// with up to four decimal places, and a figure worked out from them with up
+// to two. Either kind under 0.01 is shown with two significant digits, so a
+// small deal size or rate never prints as 0.
+const TYPED_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
+const SMALL_FORMAT = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 2, maximumFractionDigits: 20 });
+const isSmall = (number) => number !== 0 && Math.abs(number) < 0.01;
+const typed = (number) => (isSmall(number) ? SMALL_FORMAT : TYPED_FORMAT).format(number);
+const figure = (number) => (isSmall(number) ? SMALL_FORMAT.format(number) : c.count(number));
+// The same rounding for a worked out figure in the structured result.
+const rounded = (number) => (isSmall(number) ? Number(number.toPrecision(2)) : c.round2(number));
+
+// Characters that take no room on a line. A stage name made only of these
+// would print as nothing, so they are dropped before a name is checked.
+const INVISIBLE = /[\u00ad\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200d\u2060-\u2064\u206a-\u206f\u3164\ufe00-\ufe0f\uffa0]/g;
+// A stage name as it is shown: no invisible, control or text-direction
+// characters, and one space between words.
+function cleanName(value) {
+  return c.show(String(value).replace(INVISIBLE, "")).replace(/\s+/g, " ");
+}
+
 const iso = (day) => (day === null ? null : c.isoDay(day * c.DAY));
 
 // options: { target, dealSize, stages: [text], rates: [number],
@@ -52,7 +73,11 @@ function plan(options) {
   const dealSize = amount(options.dealSize, "deal_size");
 
   if (!Array.isArray(options.stages)) throw new c.UsageError("The stages argument is required. Give your stages in order, earliest first.");
-  const names = options.stages.map((value) => String(value).trim()).filter((value) => value !== "");
+  // A name is checked as it will be shown, so one that would print blank is refused
+  // and two that would print the same count as one stage named twice.
+  const names = options.stages.map(cleanName);
+  const blank = names.indexOf("");
+  if (blank !== -1) throw new c.UsageError(`stages item ${blank + 1} has no visible characters. Give every stage a name.`);
   if (names.length < MIN_STAGES) throw new c.UsageError("stages needs at least two stages, earliest first.");
   if (names.length > MAX_STAGES) throw new c.UsageError(`stages can hold at most ${MAX_STAGES} stages.`);
   if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) throw new c.UsageError("stages names a stage twice.");
@@ -159,9 +184,9 @@ function report(result) {
   const first = stages[0];
   const last = stages[stages.length - 1];
   const whole = Math.abs(result.deals - result.dealsExact) < 1e-9;
-  const sum = `${c.count(result.target)} / ${c.count(result.dealSize)} = ${c.count(result.dealsExact)}`;
+  const sum = `${typed(result.target)} / ${typed(result.dealSize)} = ${figure(result.dealsExact)}`;
 
-  out(`Target: ${c.count(result.target)} at an average deal size of ${c.count(result.dealSize)}`);
+  out(`Target: ${typed(result.target)} at an average deal size of ${typed(result.dealSize)}`);
   out(`Deals needed: ${c.count(result.deals)} (${sum}${whole ? " exactly" : ", rounded up because part of a deal cannot be closed"})`);
   out(`${c.show(first.name, 40)} needed: ${c.count(first.count)}, to end with ${c.plural(result.deals, "deal", "deals")} at ${c.show(last.name, 40)}`);
   if (result.period) {
@@ -177,7 +202,7 @@ function report(result) {
   if (result.period) header.push("Create by", "Note");
   const rows = [header];
   stages.forEach((stage) => {
-    const row = [c.show(stage.name, 40), stage.rate === null ? "" : c.count(stage.rate) + "%", c.count(stage.count), c.count(stage.exact)];
+    const row = [c.show(stage.name, 40), stage.rate === null ? "" : typed(stage.rate) + "%", c.count(stage.count), figure(stage.exact)];
     if (result.hasDays) row.push(c.count(stage.daysToClose));
     if (result.period) row.push(stage.createBy, noteFor(stage));
     rows.push(row);
@@ -191,7 +216,7 @@ function report(result) {
     target: result.target,
     dealSize: result.dealSize,
     dealsNeeded: result.deals,
-    dealsExact: c.round2(result.dealsExact),
+    dealsExact: rounded(result.dealsExact),
     cycleDays: result.hasDays ? result.cycleDays : null,
     period: result.period,
     today: result.today,
@@ -200,7 +225,7 @@ function report(result) {
       ratePercent: stage.rate,
       daysToNext: stage.days,
       needed: stage.count,
-      exact: c.round2(stage.exact),
+      exact: rounded(stage.exact),
       daysToClose: result.hasDays ? stage.daysToClose : null,
       createBy: stage.createBy,
       inThePast: stage.past,
@@ -211,4 +236,4 @@ function report(result) {
   return { lines, data };
 }
 
-module.exports = { plan, report, roundUp, NOTE, MIN_STAGES, MAX_STAGES, MAX_VALUE, MAX_DAYS };
+module.exports = { plan, report, roundUp, typed, figure, cleanName, NOTE, MIN_STAGES, MAX_STAGES, MAX_VALUE, MAX_DAYS };
