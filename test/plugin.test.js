@@ -197,7 +197,7 @@ test("the duplicate skills teach the ignore list and the explain tool, and only 
 
 test("the three new skills use only real tools and skills, ask before leaving the folder, and send nothing", () => {
   const uses = {
-    "weekly-revops-review": ["list_files", "pipeline_hygiene", "check_forecast", "speed_to_lead", "data_health", "funnel_conversion", "sales_cycle"],
+    "weekly-revops-review": ["list_files", "pipeline_hygiene", "check_forecast", "speed_to_lead", "data_health", "funnel_conversion", "sales_cycle", "pipeline_coverage"],
     "crm-health-check": ["preview_file", "data_health", "find_duplicates", "audit_lead_routing"],
     "explain-my-export": ["list_files", "preview_file", "pipeline_coverage", "reverse_funnel", "systems_scorecard"],
   };
@@ -246,6 +246,30 @@ test("the weekly review runs the funnel and sales cycle checks only on a file th
   ["`stages`", "`segment_column`", "`result_column`", "funnel-conversion/scripts/funnel.js", "sales-cycle-length/scripts/cycle.js"].forEach((word) => assert.ok(agent.includes(word), word));
   const explain = h.read("skills/explain-my-export/SKILL.md");
   ["/revops:funnel-conversion", "/revops:sales-cycle-length", "`funnel_conversion`", "`sales_cycle`"].forEach((word) => assert.ok(explain.includes(word), word));
+});
+
+test("the weekly review runs pipeline coverage only with the user's own numbers, and says so when it has none", () => {
+  const text = h.read("skills/weekly-revops-review/SKILL.md");
+  const { pairs } = h.frontMatter(text);
+  assert.match(pairs[1][1], /When the user gives a target and their own win rate, it also runs pipeline coverage/);
+  assert.match(text, /^## Step 8: pipeline coverage, if the numbers were given$/m);
+  [
+    "Pipeline coverage: not run. The target, the win rate, the cycle length or the last day of the period was not given.",
+    "Pipeline coverage: not run. No file in the exports folder holds open deals with an amount, a stage and a close date.",
+  ].forEach((line) => assert.ok(text.includes(`"${line}"`), line));
+  // Every argument the tool requires is named, and so is where each comes from.
+  const tool = require("../server/lib/tools.js").definitions().find((entry) => entry.name === "pipeline_coverage");
+  assert.deepEqual(tool.inputSchema.required, ["file", "target", "win_rate", "cycle_days", "as_of", "period_end"]);
+  tool.inputSchema.required.concat(["closed_won", "average_deal", "amount_column", "stage_column", "close_date_column", "created_column", "closed_stages"]).forEach((word) => assert.ok(text.includes("`" + word + "`"), word));
+  assert.match(text, /Every one of these is the user's own number\. Do not supply one, and do not take the period end from the calendar\./);
+  assert.match(text, /Do not hold the result against 3x or any other fixed ratio/);
+  assert.match(text, /Never supply a target, a win rate, a cycle length or a period end for the coverage check/);
+  assert.match(text, /Never call the expected landing a forecast/);
+  assert.match(text, /^8\. \*\*Pipeline coverage\*\*/m);
+  assert.match(text, /^9\. \*\*Top actions\*\*/m);
+  assert.match(text, /^10\. \*\*Not checked\*\*/m);
+  assert.match(readme, /Give it a target, your own win rate and your cycle length and it also runs pipeline coverage on the open deals/);
+  assert.ok(h.read("CHANGELOG.md").includes('"Pipeline coverage: not run."'));
 });
 
 test("the three newest skills name their matching tool, and the agent and the export explainer know all three", () => {
