@@ -428,3 +428,34 @@ test("the plugin's own words follow the review fixes: the closed stage rule, the
   assert.match(advice, /suggestions for a person to weigh/);
   assert.match(h.read("CHANGELOG.md").split("\n## 0.4.0\n")[1].split("\n## ")[0], /`firstStepsNote`/);
 });
+
+// A header, a stage name or an owner name comes from the user's file, and a
+// shell reads some characters in it as commands. Ported from the tests of GTM
+// Agent Skills 0.6.0, where it is in skills.test.js, and widened to the agent.
+const QUOTE_RULE =
+  "- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.";
+
+test("every skill that runs a command, and the agent, says how a value taken from a file is passed to it", () => {
+  const neverOf = (file, heading) => {
+    const { body } = h.frontMatter(h.read(file));
+    assert.ok(body.includes(heading), file);
+    return body.slice(body.indexOf(heading)).split("\n");
+  };
+  Object.keys(h.SCRIPTS).forEach((name) => {
+    assert.equal(neverOf(`skills/${name}/SKILL.md`, "\n## Never\n").filter((line) => line === QUOTE_RULE).length, 1, name);
+    // The line is the one in the skills pack, so the two never drift apart in wording.
+    assert.equal(h.read(`skills/${name}/SKILL.md`).split(QUOTE_RULE).length, 2, name);
+  });
+  // The agent runs the same scripts with Bash when the tools are not there, so it carries the same line.
+  assert.equal(neverOf("agents/revops-analyst.md", "\n## What you never do\n").filter((line) => line === QUOTE_RULE).length, 1);
+  assert.match(h.read("agents/revops-analyst.md"), /with Bash/);
+  // A skill that runs no command has no such line, and holds no command to put a value into.
+  h.TEXT_ONLY.concat(h.PLUGIN_ONLY).forEach((name) => {
+    const text = h.read(`skills/${name}/SKILL.md`);
+    assert.deepEqual(h.codeBlocks(text), [], name);
+    assert.ok(!text.includes("single quotes"), name);
+  });
+  // The rule covers what a shell would act on: no skill command shows a value in double quotes that holds one of those characters.
+  Object.keys(h.SCRIPTS).forEach((name) => h.codeBlocks(h.read(`skills/${name}/SKILL.md`)).forEach((block) => assert.doesNotMatch(block.split("${CLAUDE_SKILL_DIR}").join(""), /[`$]/, `${name}: ${block}`)));
+  assert.ok(h.read("SECURITY.md").includes("in single quotes, and to stop and ask you when it holds a single quote, a backtick or a dollar sign"));
+});

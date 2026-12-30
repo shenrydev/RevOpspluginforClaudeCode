@@ -100,6 +100,7 @@ Offer to save the ranked gaps with `--out`.
 - Never upload the answers, paste them into a web tool, or send them anywhere. The script runs on this machine.
 - Never edit the input file when it is one the user gave you. A file you wrote for this skill may be corrected, but only after the user agrees to the change. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every score, level and rank you report must come from the script's output for this file.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never answer a question for the user, nudge them towards a higher statement, or change an answer after they gave it.
 - Never reword a question or its statements when you ask it, and never add or drop a question.
 - Never compare the score with other companies or call it a benchmark. The script has no data about anyone else, and neither do you.

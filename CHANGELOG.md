@@ -13,6 +13,7 @@ Commands for capacity and unit economics, as skills and as tools. The plugin now
 Fixes from a code review of the plugin's own words:
 
 - The `revops-analyst` agent no longer says that the skill scripts do the same checks as the tools. It now names where the two differ, with the numbers the samples give. For funnel conversion, a lost record with no usable furthest stage is counted in the first stage by the script and left out by the tool, so on `sample/deal-history.csv` the script reports a first stage rate of 83.3% from 48 records that reached Qualification, and the tool 87.0% from 46 placed records. For lead routing, the tool reports 12 of 30 leads with a problem and the script 9 of 30. The agent is told to repeat the "Columns used" line of every result and to say which path produced each number. The README and the `funnel-conversion` skill say the same, and a test runs both paths and holds the wording to what they print.
+- Every skill that runs a script, and the agent, now says how to pass a value taken from a file to a command: in single quotes, stop and ask the user when it holds a single quote, a backtick or a dollar sign, and name a column by its position when its header looks odd. The line is the one GTM Agent Skills 0.6.0 added to its own skills. The skills that only call tools run no command and do not carry it.
 
 Results that change in this version, from the fixes in the two copied projects. Check any saved numbers against a new run:
 

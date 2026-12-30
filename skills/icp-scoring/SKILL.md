@@ -112,6 +112,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/score.js" "${CLAUDE_SKILL_DIR}/sample/accounts
 - Never upload the accounts file or send its rows anywhere. The script runs on this machine.
 - Never edit the input file. Save results with `--out` to a new file. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Scores, counts and shares come from the script's output.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never call the score a prediction, a propensity or a probability.
 - Never score people on personal traits. This is for company-level fit using fields the user chose.
 - Never add a rule the user did not agree to.

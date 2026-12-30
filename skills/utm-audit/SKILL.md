@@ -77,5 +77,6 @@ If the user asks for corrected links, write them to a new file and show the befo
 - Never upload the file or send its contents anywhere. The script runs on this machine.
 - Never edit the input file. Save results with `--out` to a new file. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Counts come from the script's output.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never decide the naming standard for the user. Show the spellings in use and ask.
 - Say plainly what was not checked: whether the links load, whether they redirect, whether the landing pages keep the tags, and whether the values match what the user's reporting tool expects.

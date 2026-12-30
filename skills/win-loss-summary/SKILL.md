@@ -89,6 +89,7 @@ Report a difference between groups as what the file shows. Do not say why one gr
 - Never upload the file, paste its rows into a web tool, or send it anywhere. The script runs on this machine.
 - Never edit the input file. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every figure you report must come from the script's output for this file.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never rank groups on a rate marked small sample, and never present the default of 10 deals as a standard.
 - Never call a win rate good or bad against an industry figure. The script has none, and neither do you.
 - Never say why deals were lost beyond the reasons in the file, and never predict a future win rate from this one.

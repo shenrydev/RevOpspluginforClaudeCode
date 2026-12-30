@@ -85,6 +85,7 @@ Suggest next actions per problem, in plain words: set a next step, move or corre
 - Never upload the file, paste its rows into a web tool, or send it anywhere. The script runs on this machine.
 - Never edit the input file. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every figure you report must come from the script's output for this file.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never present the default limits of 30 and 60 days as an industry standard. They are settings.
 - Never say a deal is lost or will not close. Say what the record shows.
 - Never change anything in the CRM. This skill reads an export.

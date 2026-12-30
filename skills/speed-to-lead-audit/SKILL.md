@@ -81,6 +81,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/response-times.js" "${CLAUDE_SKILL_DIR}/sample
 - Never upload the file or send its rows anywhere. The script runs on this machine.
 - Never edit the input file. Save results with `--out` to a new file. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number, and never quote outside figures about response time and conversion. Report only what the script printed for this file.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never shift times to another time zone yourself. Say that the script reads times as written.
 - Never rank people on a handful of leads without saying how few there are.
 - Never present the 5 minute default as a rule. It is a setting.

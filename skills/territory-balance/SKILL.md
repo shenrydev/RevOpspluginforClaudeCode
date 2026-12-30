@@ -84,6 +84,7 @@ Describe the split as a fact about the file. Ask whether the books are meant to 
 - Never upload the file, paste its rows into a web tool, or send it anywhere. The script runs on this machine.
 - Never edit the input file. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every figure you report must come from the script's output for this file.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never say an owner has too many or too few accounts, or that a split is unfair. The file shows where accounts sit, not why.
 - Never present an even split as the correct split, or either measure as a standard to hit.
 - Never choose the value column for the user and present the result as the answer. What makes an account large is theirs to state.

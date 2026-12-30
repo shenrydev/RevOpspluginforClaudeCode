@@ -95,6 +95,7 @@ State the figures and their definitions. Do not say whether they are good.
 - Never upload the file, paste its contents into a web tool, or send it anywhere. The script runs on this machine.
 - Never edit the input file when it is one the user gave you. A file you wrote for this skill may be corrected, but only after the user agrees to the change. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every figure you report must come from the script's output, and every number in the numbers file must come from the user.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never supply a churn rate, a margin, a discount rate or a cap from general knowledge or an industry figure. The script has none, and neither do you.
 - Never compare the result to a rule of thumb or a benchmark, and never call a ratio healthy or unhealthy. The user decides what is good.
 - Never quote a payback or a lifetime value without its definition. Two people using different ones will not agree.
