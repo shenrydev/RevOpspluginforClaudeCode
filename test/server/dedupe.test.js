@@ -1,12 +1,14 @@
-// Ported from the tests of GTM MCP Server 0.5.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const csv = require("../../server/lib/csv.js");
 const dedupe = require("../../server/lib/dedupe.js");
 const match = require("../../server/lib/match.js");
 const { UsageError } = require("../../server/lib/common.js");
+const { openRoot } = require("../../server/lib/files.js");
 
 const sample = csv.parse(fs.readFileSync(path.join(__dirname, "..", "..", "server", "sample", "crm-accounts.csv"), "utf8"));
 const fails = (data, options, pattern) => assert.throws(() => dedupe.analyse(data, options), (error) => error instanceof UsageError && pattern.test(error.message));
@@ -208,4 +210,46 @@ test("names in other scripts are compared on their own letters, not on a legal e
   assert.deepEqual(found.groups[0].members, [0, 4]);
   // Accents still fold, as before.
   assert.equal(engine.normalizeName("Caf\u00e9 M\u00fcller GmbH"), "cafe muller");
+});
+
+test("max_shared stops at a number the matching engine can hold, and says so", () => {
+  const tools = require("../../server/lib/tools.js");
+  assert.equal(dedupe.MAX_SHARED, 2000);
+  ["find_duplicates", "explain_match"].forEach((name) => {
+    const argument = tools.find(name).inputSchema.properties.max_shared;
+    assert.equal(argument.maximum, 2000, name);
+    assert.match(argument.description, /Default 25, at most 2,000\. The engine compares every pair of records that share a value, so a higher number could not be held in memory\./, name);
+  });
+});
+
+test("a value on 2,000 records is compared at the highest max_shared, and one more is refused", (t) => {
+  const tools = require("../../server/lib/tools.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gtm-mcp-shared-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let text = "Name,Phone\n";
+  for (let index = 0; index < 2000; index++) text += `Company ${index},(555) 010-0148\n`;
+  fs.writeFileSync(path.join(dir, "shared.csv"), text);
+  const root = openRoot(dir);
+  const most = tools.call(tools.find("find_duplicates"), root, { file: "shared.csv", max_shared: 2000, limit: 1 });
+  assert.equal(most.isError, false, most.text);
+  assert.equal(most.data.groups, 1);
+  assert.equal(most.data.recordsInGroups, 2000);
+  ["find_duplicates", "explain_match"].forEach((name) => {
+    const over = tools.call(tools.find(name), root, Object.assign({ file: "shared.csv", max_shared: 2001 }, name === "explain_match" ? { row: 2 } : {}));
+    assert.equal(over.isError, true, name);
+    assert.match(over.text, /max_shared must be 2000 or less/, name);
+  });
+});
+
+test("an engine that runs out of room gives a message about max_shared, not an unexpected error", () => {
+  assert.throws(
+    () =>
+      dedupe.withinMemory(25, () => {
+        throw new RangeError("Map maximum size exceeded");
+      }),
+    (error) => error instanceof UsageError && /Too many records share the same values to compare them all with max_shared 25\. Lower max_shared, or list the common values in ignore_values\./.test(error.message),
+  );
+  assert.equal(dedupe.withinMemory(25, () => 7), 7);
+  // Any other error is not dressed up as a mistake in the arguments.
+  assert.throws(() => dedupe.withinMemory(25, () => { throw new TypeError("x"); }), TypeError);
 });

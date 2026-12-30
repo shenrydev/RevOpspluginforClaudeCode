@@ -10,17 +10,17 @@ const c = require("./common.js");
 const NOTE = "Days are whole calendar days from the created date to the close date. A group with few deals gives a rough number, so read the deal count beside it.";
 
 // Whole header names, best first. A header must equal one of these.
+// The sales cycle script in GTM Agent Skills guesses from the same lists.
 const COLUMNS = [
   { key: "created", argument: "created_column", label: "created", names: ["created date", "created", "created at", "create date", "date created", "created on", "open date", "opened"] },
-  { key: "closed", argument: "closed_column", label: "closed", names: ["close date", "closed date", "closed", "closed at", "date closed", "closed on", "actual close date"] },
-  { key: "result", argument: "result_column", label: "result", names: ["result", "won lost", "win loss", "status", "stage", "stage name", "deal stage", "opportunity stage", "sales stage"] },
+  { key: "closed", argument: "closed_column", label: "closed", names: ["close date", "closed date", "closing date", "closed", "closed at", "date closed", "closed on", "actual close date"] },
+  { key: "result", argument: "result_column", label: "result", names: ["outcome", "result", "won lost", "win loss", "stage", "stage name", "deal stage", "opportunity stage", "sales stage", "status"] },
 ];
 
-// The two results that are measured, with the spellings each one is read
-// from unless the caller gives their own.
+// The two results that are measured.
 const RESULTS = [
-  { key: "won", argument: "won_values", label: "Won", values: ["won", "closed won", "win"] },
-  { key: "lost", argument: "lost_values", label: "Lost", values: ["lost", "closed lost", "loss"] },
+  { key: "won", argument: "won_values", label: "Won" },
+  { key: "lost", argument: "lost_values", label: "Lost" },
 ];
 
 // Text in lower case with punctuation turned into single spaces, so that
@@ -32,25 +32,63 @@ function plain(value) {
     .trim();
 }
 
-// Works out which result values mean won and which mean lost.
-// Returns a Map from a plain value to "won" or "lost".
-function resultMap(options) {
-  const map = new Map();
+// "won", "lost" or null for a deal that is neither.
+// With no list of values given, the words decide: the whole word won or lost
+// anywhere in the value, so "7 - Closed Won" and "Deal Won" are won. "Not won"
+// counts as lost, and a value that holds both words is left out, because it
+// cannot be told apart. A value that is only "win" or "loss" counts too.
+// The sales cycle script in GTM Agent Skills reads a value by the same rule.
+const WON_WORD = /\b(closed)?won\b/;
+const LOST_WORD = /\b(closed)?lost\b/;
+const NOT_WON = /\b(not|non|no|never)[\s_-]*won\b|\bunwon\b/;
+const WON_EXACT = ["won", "closed won", "win"];
+const LOST_EXACT = ["lost", "closed lost", "loss"];
+function wordOutcome(text) {
+  const words = text.replace(/['\u2019]/g, "");
+  if (NOT_WON.test(words)) return "lost";
+  const won = WON_WORD.test(words);
+  const lost = LOST_WORD.test(words);
+  if (won && lost) return null;
+  if (won || lost) return won ? "won" : "lost";
+  const exact = plain(words);
+  return WON_EXACT.includes(exact) ? "won" : LOST_EXACT.includes(exact) ? "lost" : null;
+}
+
+// wonList and lostList: the plain values the caller gave for each result, or
+// null. A list is matched exactly. A result with no list keeps the word rule.
+function outcomeOf(value, wonList, lostList) {
+  const text = String(value).trim().toLowerCase();
+  if (wonList || lostList) {
+    const exact = plain(text);
+    if (wonList ? wonList.includes(exact) : wordOutcome(text) === "won") return "won";
+    if (lostList ? lostList.includes(exact) : wordOutcome(text) === "lost") return "lost";
+    return null;
+  }
+  return wordOutcome(text);
+}
+
+// The values the caller gave for won and for lost, as plain text, or null
+// for a result that was not given. Returns { won, lost }.
+function resultLists(options) {
+  const lists = { won: null, lost: null };
   RESULTS.forEach((result) => {
     const given = options[result.key + "Values"];
-    let values = result.values;
-    if (given !== undefined) {
-      const names = given.map((value) => String(value).trim()).filter((value) => value !== "");
-      if (names.length === 0) throw new c.UsageError(`${result.argument} needs at least one value.`);
-      values = names.map(plain);
-    }
-    values.forEach((value) => {
-      if (value === "") throw new c.UsageError(`${result.argument} has a value with no letters or digits in it.`);
-      if (map.has(value) && map.get(value) !== result.key) throw new c.UsageError(`The result value "${c.show(value, 40)}" is listed for both won and lost. Give each value to one of them with won_values and lost_values.`);
-      map.set(value, result.key);
+    if (given === undefined) return;
+    const names = given.map((value) => String(value).trim()).filter((value) => value !== "");
+    if (names.length === 0) throw new c.UsageError(`${result.argument} needs at least one value.`);
+    lists[result.key] = names.map(plain);
+    if (lists[result.key].includes("")) throw new c.UsageError(`${result.argument} has a value with no letters or digits in it.`);
+  });
+  // A value cannot mean both. That covers a value given for one result that
+  // the other result's list, or the word rule in its place, also takes.
+  RESULTS.forEach((result) => {
+    const other = result.key === "won" ? "lost" : "won";
+    (lists[result.key] || []).forEach((value) => {
+      const clash = lists[other] ? lists[other].includes(value) : wordOutcome(value) === other;
+      if (clash) throw new c.UsageError(`The result value "${c.show(value, 40)}" is listed for both won and lost. Give each value to one of them with won_values and lost_values.`);
     });
   });
-  return map;
+  return lists;
 }
 
 const blank = () => ({ won: [], lost: [] });
@@ -74,7 +112,7 @@ function analyse(table, options) {
     if (columns[column.key] === -1) throw new c.UsageError(`Could not tell which column holds the ${column.label === "result" ? "result, won or lost" : column.label + " date"}. ${c.columnList(headers)} Name it with ${column.argument}.`);
   });
   columns.segment = options.segment === undefined ? -1 : c.chooseColumn(headers, options.segment, [], "segment_column");
-  const results = resultMap(options);
+  const lists = resultLists(options);
 
   const cell = (row, index) => (index === -1 ? "" : row[index].trim());
   const overall = blank();
@@ -86,8 +124,8 @@ function analyse(table, options) {
 
   table.rows.forEach((row, index) => {
     const written = cell(row, columns.result);
-    const result = written === "" ? undefined : results.get(plain(written));
-    if (result === undefined) {
+    const result = outcomeOf(written, lists.won, lists.lost);
+    if (result === null) {
       counts.other++;
       return;
     }
@@ -121,6 +159,8 @@ function analyse(table, options) {
 
   return {
     columns,
+    wonList: lists.won,
+    lostList: lists.lost,
     deals: table.rows.length,
     counts,
     won: measure(overall.won),
@@ -136,6 +176,8 @@ function analyse(table, options) {
 }
 
 const ROW_CAP = 10;
+const WON_RULE = 'any value with the word "won" in it, unless "not" or "no" comes before it, or the value "win"';
+const LOST_RULE = 'any value with the word "lost" in it, or the value "loss"';
 const days = (number) => (number === null ? "n/a" : c.count(number));
 
 // Turns a result into { lines, data }. shown: the file name, already cleaned.
@@ -152,6 +194,8 @@ function report(shown, table, result, limit) {
   out(`File: ${shown}`);
   out(`Deals: ${c.count(result.deals)} (${c.count(result.counts.won)} won, ${c.count(result.counts.lost)} lost, ${c.count(result.counts.other)} neither and not measured)`);
   out(`Columns used: ${used.join(", ")}`);
+  out(`Won means: ${result.wonList ? result.wonList.map((name) => c.show(name, 40)).join(", ") : WON_RULE}`);
+  out(`Lost means: ${result.lostList ? result.lostList.map((name) => c.show(name, 40)).join(", ") : LOST_RULE}`);
   out(NOTE);
   out("");
   const rows = [["Result", "Deals measured", "Median days", "90th percentile", "Shortest", "Longest"]];
@@ -181,6 +225,8 @@ function report(shown, table, result, limit) {
   const data = {
     file: shown,
     columns,
+    wonValues: result.wonList,
+    lostValues: result.lostList,
     deals: result.deals,
     won: result.counts.won,
     lost: result.counts.lost,
@@ -195,4 +241,4 @@ function report(shown, table, result, limit) {
   return { lines, data };
 }
 
-module.exports = { analyse, report, plain, COLUMNS, NOTE };
+module.exports = { analyse, report, plain, outcomeOf, COLUMNS, NOTE };

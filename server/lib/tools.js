@@ -1,5 +1,5 @@
-// The sixteen tools: what each one is called, what arguments it takes, and
-// the function that runs it. Every tool only reads, and three read no file
+// The eighteen tools: what each one is called, what arguments it takes, and
+// the function that runs it. Every tool only reads, and four read no file
 // at all. A tool gets the root
 // folder object from files.js and its checked arguments, and returns
 // { lines, data }: a short text summary and the same numbers as an object.
@@ -21,6 +21,8 @@ const reverse = require("./reverse.js");
 const coverage = require("./coverage.js");
 const scorecard = require("./scorecard.js");
 const { QUESTIONS } = require("./questions.js");
+const capacity = require("./capacity-plan.js");
+const ltv = require("./ltv-model.js");
 
 const MAX_RESULT_CHARS = 24000;
 const PREVIEW_COLUMNS = 30;
@@ -41,6 +43,27 @@ const column = (what) => ({ type: "string", minLength: 1, maxLength: 200, descri
 const limit = (what, standard, most) => ({ type: "integer", minimum: 0, maximum: most, description: `${what} Default ${standard}, at most ${most}.` });
 const schema = (properties, required) => ({ type: "object", properties, required, additionalProperties: false });
 
+// The two calculators check their own numbers and say what is wrong in
+// their own words. Here that becomes the error a tool call returns.
+function calculated(mistake, work) {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof mistake) throw new c.UsageError(error.message);
+    throw error;
+  }
+}
+
+const MONTH = (what) => ({ type: "string", pattern: "^\\d{4}-\\d{2}$", maxLength: 7, description: what });
+const CURRENCY = { type: "string", maxLength: 3, enum: capacity.CURRENCIES, description: "The currency sign to show: USD, EUR, GBP, CAD or AUD. Default USD. It changes the sign and nothing else." };
+const repRows = (what) => ({
+  type: "array",
+  items: schema({ start: MONTH("The month the reps start, as YYYY-MM."), reps: { type: "number", exclusiveMinimum: 0, maximum: capacity.MAX_REPS, description: "How many reps start that month." } }, ["start", "reps"]),
+  minItems: 1,
+  maxItems: capacity.MAX_ROWS,
+  description: what,
+});
+
 // One key for each scorecard question, so an unknown question is refused.
 const ANSWER_KEYS = {};
 QUESTIONS.forEach((question) => {
@@ -54,7 +77,12 @@ const DELIMITER_NAMES = { ",": "comma", ";": "semicolon", "\t": "tab", "|": "pip
 const MATCH_ARGUMENTS = {
   close_names: { type: "boolean", description: "Also link names that are spelled almost the same. Default false." },
   email_domains: { type: "boolean", description: "Also link records whose emails share a company domain. Default false, because in a list of people it groups colleagues." },
-  max_shared: { type: "integer", minimum: 2, maximum: 100000, description: "A value on more records than this is treated as too common to mean a duplicate. Default 25." },
+  max_shared: {
+    type: "integer",
+    minimum: 2,
+    maximum: dedupe.MAX_SHARED,
+    description: `A value on more records than this is treated as too common to mean a duplicate. Default 25, at most ${c.count(dedupe.MAX_SHARED)}. The engine compares every pair of records that share a value, so a higher number could not be held in memory.`,
+  },
   ignore_values: {
     type: "array",
     items: { type: "string", minLength: 1, maxLength: dedupe.MAX_IGNORE_LENGTH },
@@ -159,7 +187,7 @@ const TOOLS = [
         today: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", maxLength: 10, description: "The date to measure from, as YYYY-MM-DD. Default: this machine's date. Give it so the same file gives the same answer later." },
         stale_days: { type: "integer", minimum: 1, maximum: 100000, description: "Days without activity before a deal is stale. Default 30." },
         stage_days: { type: "integer", minimum: 1, maximum: 100000, description: "Days in one stage before a deal is stuck. Default 60. Only used when the file has a stage date column." },
-        closed_stages: { type: "array", items: { type: "string", maxLength: 100 }, minItems: 1, maxItems: 50, description: 'Stage names that mean a deal is closed. Default: any stage that starts with "Closed", or is "Won" or "Lost".' },
+        closed_stages: { type: "array", items: { type: "string", maxLength: 100 }, minItems: 1, maxItems: 50, description: 'Stage names that mean a deal is closed. Default: any stage with the whole word closed, won or lost anywhere in it, in any letter case, such as "7 - Closed Won" or "Deal Won". Give this list when an open stage has one of those words.' },
         day_first: DAY_FIRST,
         limit: limit("Worst rows to list.", 10, 50),
         name_column: column("the deal name"),
@@ -320,7 +348,7 @@ const TOOLS = [
         stages: names("Your open stages in order, earliest first. Without commit_from, the first half counts as early for a commit deal.", 50),
         commit_from: { type: "string", minLength: 1, maxLength: 100, description: "With stages: the earliest stage that supports commit. Default: the middle of the list." },
         commit_probability: { type: "integer", minimum: 1, maximum: 100, description: "Without stages, when the file has a probability column: a stage whose median probability is under this is early. Default 50." },
-        closed_stages: names('Stage names that mean a deal is closed. Default: any stage that starts with "Closed", or is "Won" or "Lost".', 50),
+        closed_stages: names('Stage names that mean a deal is closed. Default: any stage with the whole word closed, won or lost anywhere in it, in any letter case, such as "7 - Closed Won" or "Deal Won". Give this list when an open stage has one of those words.', 50),
         commit_values: names("Category values that mean commit. Default: commit, committed, commitment.", 20),
         best_case_values: names("Category values that mean best case. Default: best case, bestcase, best, upside.", 20),
         day_first: DAY_FIRST,
@@ -424,8 +452,8 @@ const TOOLS = [
       {
         file: FILE,
         segment_column: { type: "string", minLength: 1, maxLength: 200, description: "A column to break the numbers down by, such as Segment or Owner: its header or its position (1 is the first column). Default: no breakdown. It is never guessed." },
-        won_values: names("Result values that mean won. Default: won, closed won, win.", 20),
-        lost_values: names("Result values that mean lost. Default: lost, closed lost, loss.", 20),
+        won_values: names('Result values that mean won, matched exactly. Default: any value with the whole word won anywhere in it, in any letter case, such as "7 - Closed Won" or "Deal Won", unless not or no comes before it, and the value win.', 20),
+        lost_values: names('Result values that mean lost, matched exactly. Default: any value with the whole word lost anywhere in it, in any letter case, such as "8 - Closed Lost", a value that says not won, and the value loss.', 20),
         day_first: DAY_FIRST,
         limit: limit("Segments to list.", 20, 50),
         created_column: column("the date the deal was created"),
@@ -547,6 +575,77 @@ const TOOLS = [
     ),
     run(root, args) {
       return scorecard.report(scorecard.score(args.answers), args.limit === undefined ? 10 : args.limit);
+    },
+  },
+  {
+    name: "sales_capacity",
+    title: "Sales capacity",
+    description: `Works out what a sales team is expected to book in a period from your own quota, attainment, ramp, non-selling time, seasonality, attrition and planned hires: capacity month by month, the gap to a target, how many more hires close it, rounded up with the exact figure, and the latest month each can start. A gap under half a currency unit counts as on plan. Every rate is yours. It holds no benchmarks and predicts nothing. ${NO_FILE}`,
+    inputSchema: schema(
+      {
+        name: { type: "string", maxLength: 200, description: `A name for the plan, shown in the result. At most ${capacity.MAX_NAME} characters are kept.` },
+        currency: CURRENCY,
+        first_month: MONTH("The first month of the period, as YYYY-MM. Required."),
+        months: { type: "integer", minimum: 1, maximum: capacity.MAX_MONTHS, description: `Months in the period. Default ${capacity.DEFAULT_MONTHS}, at most ${capacity.MAX_MONTHS}.` },
+        target: { type: "number", minimum: 0, maximum: capacity.MAX_MONEY, description: "The bookings target for the period. Default: none, and capacity is reported with no gap." },
+        quota: { type: "number", minimum: 0, maximum: capacity.MAX_MONEY, description: "What one fully ramped rep is asked to book in a year. Required." },
+        attainment: { type: "number", minimum: 0, maximum: capacity.MAX_ATTAINMENT, description: "The percent of quota you expect a ramped rep to book, such as 80. Required." },
+        ramp: { type: "array", items: { type: "number", minimum: 0, maximum: 100 }, minItems: 1, maxItems: capacity.MAX_RAMP, description: "The percent of full productivity in each month on the team, in order, such as 0, 25, 50, 75, 100. After the list ends a rep is fully ramped. Default: none, and a rep is fully ramped from the first month." },
+        non_selling: { type: "number", minimum: 0, maximum: 100, description: "The percent of time not spent selling. Default: none." },
+        seasonality: { type: "array", items: { type: "number", minimum: 0, maximum: capacity.MAX_WEIGHT }, minItems: 12, maxItems: 12, description: "Twelve weights, January to December. Only their size against each other matters. Default: every month the same." },
+        ramped_reps: { type: "number", minimum: 0, maximum: capacity.MAX_REPS, description: "Reps who are fully ramped today. Default: none." },
+        ramping: repRows("Reps still ramping, who started before the period: one row for each start month."),
+        attrition: { type: "number", minimum: 0, maximum: 100, description: "The percent of reps who leave in a year. Default: none." },
+        backfill_months: { type: "integer", minimum: 0, maximum: capacity.MAX_BACKFILL, description: "Months a leaver's seat stays empty before a new rep starts at the first ramp month. Default: none, and leavers are not replaced." },
+        planned_hires: repRows("Hires already planned: one row for each start month."),
+        earliest_hire: MONTH("The first month a new hire could start, as YYYY-MM. Default: the first month of the period."),
+        limit: limit("Start months to list for a new hire.", capacity.MAX_MONTHS, capacity.MAX_MONTHS),
+      },
+      ["first_month", "quota", "attainment"],
+    ),
+    run(root, args) {
+      const { limit: most, ...numbers } = args;
+      return calculated(capacity.PlanError, () => capacity.report(capacity.calculate(capacity.check(numbers)), most));
+    },
+  },
+  {
+    name: "cac_payback_ltv",
+    title: "CAC payback and LTV",
+    description: `Works out customer acquisition cost, payback and lifetime value from your own spend, new customers, revenue from one account, gross margin and churn, with every definition spelled out: which spend lines are counted, gross margin payback beside simple revenue payback, the break-even month once churn and expansion are counted, expected lifetime, lifetime value capped, uncapped and discounted with the headline marked, and LTV to CAC. A yearly rate is converted by compounding. It holds no benchmarks and no targets. ${NO_FILE}`,
+    inputSchema: schema(
+      {
+        name: { type: "string", maxLength: 200, description: "A name for this set of numbers, shown in the result. At most 60 characters are kept." },
+        currency: CURRENCY,
+        spend: {
+          type: "array",
+          items: schema(
+            {
+              name: { type: "string", maxLength: 200, description: `What the line is, such as Paid media. At most ${ltv.MAX_NAME} characters are kept.` },
+              amount: { type: "number", minimum: 0, maximum: ltv.MAX_MONEY, description: "The amount spent in the period." },
+              in_cac: { type: "boolean", description: "Whether the line is counted in CAC. Default true." },
+            },
+            ["amount"],
+          ),
+          minItems: 1,
+          maxItems: ltv.MAX_LINES,
+          description: "Sales and marketing spend for the period, one row for each line. At least one line must be counted in CAC. Required.",
+        },
+        customers: { type: "number", minimum: 0, maximum: ltv.MAX_CUSTOMERS, description: "New customers won in the same period. Required." },
+        revenue: { type: "number", minimum: 0, maximum: ltv.MAX_MONEY, description: "The average revenue from one account, for the unit in revenue_unit. Required." },
+        revenue_unit: { type: "string", maxLength: 5, enum: ltv.UNITS, description: "Whether revenue is for a month or a year. Default month." },
+        margin: { type: "number", minimum: ltv.MIN_MARGIN, maximum: 100, description: "Gross margin, in percent. Required." },
+        churn: { type: "number", minimum: 0, maximum: 100, description: "The percent of customers who leave, for the unit in churn_unit. This is logo churn. Required." },
+        churn_unit: { type: "string", maxLength: 5, enum: ltv.UNITS, description: "Whether churn is for a month or a year. A yearly rate is converted by compounding, not by dividing by 12. Default month." },
+        expansion: { type: "number", minimum: 0, maximum: ltv.MAX_RATE, description: "The percent a staying account's revenue grows in a year. Default: none." },
+        discount: { type: "number", minimum: 0, maximum: ltv.MAX_RATE, description: "A yearly discount rate, in percent. When given, the headline lifetime value is discounted. Default: none." },
+        cap_months: { type: "integer", minimum: 1, maximum: ltv.MAX_MONTHS, description: `A cap on lifetime, in whole months, at most ${ltv.MAX_MONTHS}. Default: none.` },
+        limit: limit("Months of the curve to list.", ltv.DEFAULT_CURVE_MONTHS, ltv.MAX_MONTHS),
+      },
+      ["spend", "customers", "revenue", "margin", "churn"],
+    ),
+    run(root, args) {
+      const { limit: most, ...numbers } = args;
+      return calculated(ltv.ModelError, () => ltv.report(ltv.calculate(ltv.check(numbers)), most));
     },
   },
 ];

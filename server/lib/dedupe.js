@@ -153,6 +153,22 @@ function ignoredNote(summary) {
   return note;
 }
 
+// The most records one value can be on and still link them. The engine
+// compares every pair of records that share a value, and keeps the pairs, so
+// a value on many thousands of records is more pairs than it can hold.
+const MAX_SHARED = 2000;
+
+// Runs a step of the matching engine. When the engine runs out of room for
+// the pairs it keeps, that is said in words that name the way out.
+function withinMemory(maxShared, work) {
+  try {
+    return work();
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw new c.UsageError(`Too many records share the same values to compare them all with max_shared ${c.count(maxShared)}. Lower max_shared, or list the common values in ignore_values.`);
+  }
+}
+
 // table: { headers, rows }.
 // options: { columns: { name, website, ... }, closeNames, emailDomains,
 //            maxShared, ignoreValues }
@@ -165,7 +181,7 @@ function analyse(table, options) {
     emailDomains: Boolean(options.emailDomains),
     maxShared: options.maxShared === undefined ? 25 : options.maxShared,
   };
-  const result = match.findDuplicates(records, ignored ? Object.assign({ ignore: ignored.ignore }, chosen) : chosen);
+  const result = withinMemory(chosen.maxShared, () => match.findDuplicates(records, ignored ? Object.assign({ ignore: ignored.ignore }, chosen) : chosen));
   return {
     mapping: built.mapping,
     used: built.used,
@@ -285,7 +301,7 @@ function explain(table, result, row) {
   const options = ignored ? Object.assign({ ignore: ignored.has }, result.chosen) : result.chosen;
   const group = result.groups.find((entry) => entry.members.includes(index)) || null;
   const groupNumber = group ? result.groups.indexOf(group) + 1 : 0;
-  const ties = group ? match.groupTies(group, result.records, options) : [];
+  const ties = group ? withinMemory(result.chosen.maxShared, () => match.groupTies(group, result.records, options)) : [];
 
   // status: "linked", "similar", "ignored", "too common" or "not shared".
   // records: how many records hold the value, when the engine counted them.
@@ -415,4 +431,4 @@ function reportExplain(shown, table, result, found) {
   return { lines, data };
 }
 
-module.exports = { analyse, report, explain, reportExplain, buildMapping, cleanIgnored, compileIgnore, SIGNALS, MAX_IGNORE_VALUES, MAX_IGNORE_LENGTH };
+module.exports = { analyse, report, explain, reportExplain, buildMapping, cleanIgnored, compileIgnore, SIGNALS, MAX_IGNORE_VALUES, MAX_IGNORE_LENGTH, MAX_SHARED, withinMemory };

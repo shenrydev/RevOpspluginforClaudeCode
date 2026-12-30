@@ -39,10 +39,12 @@ What it reports on won and lost deals:
 Options:
   --by <column>          Also show the days for each value of this column,
                          such as Segment or Owner.
-  --won <a,b,c>          Values that mean a deal was won. Default: any value
-                         with the word "won" in it.
-  --lost <a,b,c>         Values that mean a deal was lost. Default: any value
-                         with the word "lost" in it.
+  --won <a,b,c>          Values that mean a deal was won, matched exactly.
+                         Default: any value with the word "won" in it, such
+                         as "7 - Closed Won", and the value "win".
+  --lost <a,b,c>         Values that mean a deal was lost, matched exactly.
+                         Default: any value with the word "lost" in it, a
+                         value that says not won, and the value "loss".
   --min-sample <n>       Deals needed before a line is shown without a
                          small-sample warning. Default 10. A setting, not a standard.
   --from YYYY-MM-DD      Count only deals closed on or after this day.
@@ -67,41 +69,65 @@ The input file is never changed. Nothing is sent anywhere.
 Exit codes: 0 done, 2 could not run.`;
 
 // Whole header names, best first. A header must equal one of these.
+// The sales_cycle tool of the GTM MCP Server guesses the outcome, created
+// and close date columns from the same lists.
 const COLUMNS = [
-  { key: "outcome", option: "--outcome", label: "outcome", names: ["outcome", "result", "stage", "stage name", "deal stage", "opportunity stage", "sales stage", "status"] },
-  { key: "created", option: "--created", label: "created", names: ["created date", "created at", "created", "create date", "date created", "created on", "open date"] },
-  { key: "closeDate", option: "--close-date", label: "close date", names: ["close date", "closed date", "closing date", "closed at", "date closed"] },
+  { key: "outcome", option: "--outcome", label: "outcome", names: ["outcome", "result", "won lost", "win loss", "stage", "stage name", "deal stage", "opportunity stage", "sales stage", "status"] },
+  { key: "created", option: "--created", label: "created", names: ["created date", "created", "created at", "create date", "date created", "created on", "open date", "opened"] },
+  { key: "closeDate", option: "--close-date", label: "close date", names: ["close date", "closed date", "closing date", "closed", "closed at", "date closed", "closed on", "actual close date"] },
   { key: "name", option: "--name", label: "name", names: ["opportunity name", "deal name", "name", "opportunity", "deal", "account name", "account"] },
 ];
+
+// Text in lower case with punctuation turned into single spaces, so that
+// "Closed Won", "closed-won" and "CLOSED_WON" are one value.
+function plain(value) {
+  return String(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
 
 function nameList(value, option) {
   const names = String(value)
     .split(",")
-    .map((name) => name.trim().toLowerCase())
+    .map((name) => name.trim())
     .filter((name) => name !== "");
   if (names.length === 0) throw new c.UsageError(`${option} needs at least one value, such as ${option} "Closed Won".`);
-  return names;
+  const plainNames = names.map(plain);
+  if (plainNames.includes("")) throw new c.UsageError(`${option} has a value with no letters or digits in it.`);
+  return plainNames;
 }
 
 // "won", "lost" or null for a deal that is still open.
-// With no --won or --lost list, the words decide. "Not won" counts as lost,
-// and a value that holds both words is left out, because it cannot be told apart.
+// With no --won or --lost list, the words decide: the whole word won or lost
+// anywhere in the value, so "7 - Closed Won" and "Deal Won" are won. "Not won"
+// counts as lost, and a value that holds both words is left out, because it
+// cannot be told apart. A value that is only "win" or "loss" counts too.
+// The sales_cycle tool of the GTM MCP Server reads a value by the same rule.
 const WON_WORD = /\b(closed)?won\b/;
 const LOST_WORD = /\b(closed)?lost\b/;
 const NOT_WON = /\b(not|non|no|never)[\s_-]*won\b|\bunwon\b/;
+const WON_EXACT = ["won", "closed won", "win"];
+const LOST_EXACT = ["lost", "closed lost", "loss"];
 function wordOutcome(text) {
   const words = text.replace(/['\u2019]/g, "");
   if (NOT_WON.test(words)) return "lost";
   const won = WON_WORD.test(words);
   const lost = LOST_WORD.test(words);
   if (won && lost) return null;
-  return won ? "won" : lost ? "lost" : null;
+  if (won || lost) return won ? "won" : "lost";
+  const exact = plain(words);
+  return WON_EXACT.includes(exact) ? "won" : LOST_EXACT.includes(exact) ? "lost" : null;
 }
+
+// wonList and lostList: the plain values given with --won and --lost, or
+// null. A list is matched exactly. An outcome with no list keeps the word rule.
 function outcomeOf(value, wonList, lostList) {
-  const text = value.trim().toLowerCase();
+  const text = String(value).trim().toLowerCase();
   if (wonList || lostList) {
-    if (wonList ? wonList.includes(text) : wordOutcome(text) === "won") return "won";
-    if (lostList ? lostList.includes(text) : wordOutcome(text) === "lost") return "lost";
+    const exact = plain(text);
+    if (wonList ? wonList.includes(exact) : wordOutcome(text) === "won") return "won";
+    if (lostList ? lostList.includes(exact) : wordOutcome(text) === "lost") return "lost";
     return null;
   }
   return wordOutcome(text);
@@ -272,8 +298,8 @@ function body(file, options, session) {
   const used = COLUMNS.filter((column) => result.columns[column.key] !== -1).map((column) => `${c.show(headers[result.columns[column.key]], 40)} (${column.label})`);
   if (result.byColumn !== -1) used.push(`${c.show(headers[result.byColumn], 40)} (group)`);
   out(`Columns used: ${used.join(", ")}`);
-  out(`Won means: ${result.wonList ? result.wonList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "won" in it, unless "not" or "no" comes before it'}`);
-  out(`Lost means: ${result.lostList ? result.lostList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "lost" in it'}`);
+  out(`Won means: ${result.wonList ? result.wonList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "won" in it, unless "not" or "no" comes before it, or the value "win"'}`);
+  out(`Lost means: ${result.lostList ? result.lostList.map((name) => c.show(name, 40)).join(", ") : 'any value with the word "lost" in it, or the value "loss"'}`);
   if (result.period.from === null && result.period.to === null) out("Period: not applied. Deals of every close date are counted.");
   else if (result.period.from === null) out(`Period: close dates up to ${result.period.to}`);
   else if (result.period.to === null) out(`Period: close dates from ${result.period.from}`);
@@ -329,5 +355,5 @@ function body(file, options, session) {
 }
 
 const run = c.runner(SPEC, HELP, body);
-module.exports = { run, analyse, outcomeOf, stats, COLUMNS };
+module.exports = { run, analyse, outcomeOf, plain, stats, COLUMNS };
 if (require.main === module) c.main(run);

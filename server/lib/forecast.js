@@ -42,10 +42,15 @@ function plain(value) {
     .trim();
 }
 
+// A stage with one of these whole words anywhere in it is a closed deal:
+// "Closed Won", "7 - Closed Lost", "Deal Won", "Won - verbal". pipeline_coverage
+// and the scripts in GTM Agent Skills use the same rule.
+const CLOSED_STAGE = /\b(closed|won|lost)\b/i;
+
 function isClosed(stage, closedList) {
   const text = stage.trim().toLowerCase();
   if (closedList) return closedList.includes(text);
-  return /^closed\b/.test(text) || text === "won" || text === "lost";
+  return CLOSED_STAGE.test(text);
 }
 
 // A list argument with its blank items dropped. It must keep at least one.
@@ -318,7 +323,7 @@ function report(shown, table, result, limit) {
   out(`Columns used: ${used.join(", ")}`);
   if (result.columns.stage === -1) out("Closed stages: no stage column was found, so every deal is treated as open.");
   else if (result.closedList) out(`Closed stages: ${result.closedList.map((name) => c.show(name, 40)).join(", ")}`);
-  else out('Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"');
+  else out('Closed stages: any stage with the whole word "closed", "won" or "lost" in it, such as "7 - Closed Won"');
   if (result.stages) {
     const names = result.stages.early.slice(0, VALUE_CAP).map((name) => c.show(name, 40)).join(", ") || "none";
     const more = result.stages.early.length > VALUE_CAP ? `, and ${c.count(result.stages.early.length - VALUE_CAP)} more` : "";
@@ -408,4 +413,4 @@ function report(shown, table, result, limit) {
   return { lines, data };
 }
 
-module.exports = { analyse, report, plain, COLUMNS, NOTE };
+module.exports = { analyse, report, plain, isClosed, COLUMNS, NOTE };

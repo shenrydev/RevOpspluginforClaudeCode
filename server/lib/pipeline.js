@@ -26,10 +26,15 @@ const COLUMNS = [
   },
 ];
 
+// A stage with one of these whole words anywhere in it is a closed deal:
+// "Closed Won", "7 - Closed Lost", "Deal Won", "Won - verbal". pipeline_coverage
+// and the scripts in GTM Agent Skills use the same rule.
+const CLOSED_STAGE = /\b(closed|won|lost)\b/i;
+
 function isClosed(stage, closedList) {
   const text = stage.trim().toLowerCase();
   if (closedList) return closedList.includes(text);
-  return /^closed\b/.test(text) || text === "won" || text === "lost";
+  return CLOSED_STAGE.test(text);
 }
 
 // table: { headers, rows }.
@@ -193,7 +198,7 @@ function report(shown, table, result, limit) {
   out(`Columns used: ${used.length > 0 ? used.join(", ") : "none"}`);
   if (result.columns.stage === -1) out("Closed stages: no stage column was found, so every deal is treated as open.");
   else if (result.closedList) out(`Closed stages: ${result.closedList.map((name) => c.show(name, 40)).join(", ")}`);
-  else out('Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"');
+  else out('Closed stages: any stage with the whole word "closed", "won" or "lost" in it, such as "7 - Closed Won"');
 
   out("");
   out(`Open deals with a problem: ${c.count(result.flaggedCount)} of ${c.count(result.open)} (${c.percent(result.flaggedCount, result.open)})`);

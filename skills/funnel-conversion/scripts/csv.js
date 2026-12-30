@@ -69,14 +69,28 @@ function parseRows(text, delimiter, maxRows) {
   return { rows, truncated: false };
 }
 
-// Turns the first row into unique, non-empty column names.
+// Turns the first row into unique, non-empty column names. The first column
+// with a name keeps it. A repeat gets a number after it, counted up until the
+// name is one no column has, also not a later one that is written that way:
+// "A, A, A (2)" becomes "A, A (3), A (2)".
 function cleanHeaders(first) {
+  const names = first.map((raw, index) => raw.trim() || "Column " + (index + 1));
+  const taken = new Set(names.map((name) => name.toLowerCase()));
   const seen = new Map();
-  return first.map((raw, index) => {
-    const name = raw.trim() || "Column " + (index + 1);
+  return names.map((name) => {
     const key = name.toLowerCase();
-    seen.set(key, (seen.get(key) || 0) + 1);
-    return seen.get(key) > 1 ? name + " (" + seen.get(key) + ")" : name;
+    let number = (seen.get(key) || 0) + 1;
+    let unique = name;
+    if (number > 1) {
+      unique = name + " (" + number + ")";
+      while (taken.has(unique.toLowerCase())) {
+        number++;
+        unique = name + " (" + number + ")";
+      }
+      taken.add(unique.toLowerCase());
+    }
+    seen.set(key, number);
+    return unique;
   });
 }
 

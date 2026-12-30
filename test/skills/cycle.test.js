@@ -1,4 +1,4 @@
-// Ported from the tests of GTM Agent Skills 0.5.0. Only the paths differ.
+// Ported from the tests of GTM Agent Skills 0.6.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -181,17 +181,37 @@ test("deals with a date that is missing, unreadable or outside the period are le
 });
 
 test("the three columns are needed, and won and lost can be named", (t) => {
-  const file = fileWith(t, "Deal,Status,Opened,Shut\nA,Signed,2026-01-01,2026-01-11\nB,Dead,2026-01-01,2026-01-21\nC,Closed Won,2026-01-01,2026-01-31\n");
-  assert.match(cycle(file).err, /No created date column was found\. The columns are: Deal, Status, Opened, Shut\. Name one with --created\./);
-  assert.match(cycle(file, "--created", "Opened").err, /No close date column was found\..* Name one with --close-date\./);
-  assert.match(cycle(fileWith(t, "Deal,Opened\nA,1\n")).err, /No outcome or stage column was found\./);
-  const named = json(file, "--created", "Opened", "--close-date", "4");
+  const file = fileWith(t, "Deal,Status,Began,Shut\nA,Signed,2026-01-01,2026-01-11\nB,Dead,2026-01-01,2026-01-21\nC,Closed Won,2026-01-01,2026-01-31\n");
+  assert.match(cycle(file).err, /No created date column was found\. The columns are: Deal, Status, Began, Shut\. Name one with --created\./);
+  assert.match(cycle(file, "--created", "Began").err, /No close date column was found\..* Name one with --close-date\./);
+  assert.match(cycle(fileWith(t, "Deal,Began\nA,1\n")).err, /No outcome or stage column was found\./);
+  const named = json(file, "--created", "Began", "--close-date", "4");
   assert.deepEqual([named.overall.won.deals, named.overall.lost.deals, named.notClosed], [1, 0, 2]);
-  const listed = json(file, "--created", "Opened", "--close-date", "4", "--won", "Signed", "--lost", "dead");
+  const listed = json(file, "--created", "Began", "--close-date", "4", "--won", "Signed", "--lost", "dead");
   assert.deepEqual([listed.overall.won.medianDays, listed.overall.lost.medianDays, listed.notClosed], [10, 20, 1]);
-  assert.deepEqual(listed.columns, { outcome: "Status", created: "Opened", closeDate: "Shut", name: "Deal", by: null });
-  assert.match(cycle(file, "--created", "Opened", "--close-date", "4", "--won", "x", "--lost", "X").err, /--won and --lost name the same value/);
-  assert.match(cycle(file, "--created", "Opened", "--close-date", "4", "--min-sample", "few").err, /--min-sample must be a whole number/);
+  assert.deepEqual(listed.columns, { outcome: "Status", created: "Began", closeDate: "Shut", name: "Deal", by: null });
+  assert.match(cycle(file, "--created", "Began", "--close-date", "4", "--won", "x", "--lost", "X").err, /--won and --lost name the same value/);
+  assert.match(cycle(file, "--created", "Began", "--close-date", "4", "--min-sample", "few").err, /--min-sample must be a whole number/);
+});
+
+test("with no --won or --lost, the whole word decides, and a list is matched exactly", (t) => {
+  const { outcomeOf } = require("../../skills/sales-cycle-length/scripts/cycle.js");
+  const read = (value) => outcomeOf(value, null, null);
+  ["7 - Closed Won", "Deal Won", "Won - verbal", "CLOSED_WON", "closed-won", "ClosedWon", "won", "Win"].forEach((value) => assert.equal(read(value), "won", value));
+  ["7 - Closed Lost", "Deal Lost", "closed_lost", "Loss", "Closed - Not Won", "not won", "No-Won", "Never won", "unwon"].forEach((value) => assert.equal(read(value), "lost", value));
+  ["Wonderful", "Lostwithiel", "Won or lost", "Negotiation", "Winning", "Win back", "", "won't say"].forEach((value) => assert.equal(read(value), null, value));
+  const file = fileWith(t, HEADER + "A,7 - Closed Won,2026-01-01,2026-01-11,S\nB,Signed,2026-01-01,2026-01-21,S\nC,8 - Closed Lost,2026-01-01,2026-01-31,S\nD,Deal Lost,2026-01-01,2026-01-05,S\n");
+  const plainRun = json(file);
+  assert.deepEqual([plainRun.overall.won.deals, plainRun.overall.lost.deals, plainRun.notClosed], [1, 2, 1]);
+  assert.match(cycle(file).out, /\nWon means: any value with the word "won" in it, unless "not" or "no" comes before it, or the value "win"\nLost means: any value with the word "lost" in it, or the value "loss"\n/);
+  // A list is exact, without regard to letter case or punctuation. The side with no list keeps the word rule.
+  const both = json(file, "--won", "SIGNED", "--lost", "deal-lost");
+  assert.deepEqual([both.overall.won.deals, both.overall.lost.deals, both.notClosed], [1, 1, 2]);
+  const half = json(file, "--won", "signed");
+  assert.deepEqual([half.overall.won.deals, half.overall.lost.deals, half.notClosed], [1, 2, 1]);
+  assert.deepEqual(half.wonValues, ["signed"]);
+  assert.equal(half.lostValues, null);
+  assert.match(cycle(file, "--won", "!!").err, /--won has a value with no letters or digits in it/);
 });
 
 test("--out saves every counted and flagged deal with its days, and never by accident", (t) => {

@@ -1,0 +1,20 @@
+{
+  "name": "Sample numbers",
+  "currency": "USD",
+  "spend": [
+    { "name": "Paid media", "amount": 180000 },
+    { "name": "Sales team pay", "amount": 240000 },
+    { "name": "Marketing team pay", "amount": 96000 },
+    { "name": "Tools and software", "amount": 24000 },
+    { "name": "Brand and events", "amount": 60000, "in_cac": false }
+  ],
+  "customers": 120,
+  "revenue": 500,
+  "revenue_unit": "month",
+  "margin": 80,
+  "churn": 24,
+  "churn_unit": "year",
+  "expansion": 5,
+  "discount": 10,
+  "cap_months": 60
+}

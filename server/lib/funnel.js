@@ -9,13 +9,29 @@ const c = require("./common.js");
 const NOTE = "A record counts as having reached its own stage and every stage before it. Open records may still move on, so a rate can rise later.";
 
 // Whole header names, best first. A header must equal one of these.
+// The funnel conversion script in GTM Agent Skills guesses from the same two
+// lists, so the same file is read the same way by both.
 const COLUMNS = [
-  { key: "stage", argument: "stage_column", label: "stage", names: ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage"] },
+  { key: "stage", argument: "stage_column", label: "stage", names: ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage", "status"] },
   {
     key: "furthest",
     argument: "furthest_stage_column",
     label: "furthest stage",
-    names: ["furthest stage", "furthest stage reached", "stage reached", "last stage", "last open stage", "lost at stage", "stage before close", "previous stage"],
+    names: [
+      "furthest stage",
+      "furthest stage reached",
+      "stage reached",
+      "stage before lost",
+      "lost at stage",
+      "lost in stage",
+      "lost stage",
+      "stage when lost",
+      "last stage",
+      "last open stage",
+      "stage before close",
+      "previous stage",
+      "prior stage",
+    ],
   },
 ];
 

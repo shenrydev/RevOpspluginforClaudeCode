@@ -1,0 +1,24 @@
+{
+  "name": "Sample plan",
+  "currency": "USD",
+  "first_month": "2027-01",
+  "months": 12,
+  "target": 6800000,
+  "quota": 900000,
+  "attainment": 80,
+  "ramp": [0, 25, 50, 75, 100],
+  "non_selling": 8,
+  "seasonality": [0.8, 0.9, 1.1, 0.9, 1, 1.2, 0.8, 0.7, 1.1, 1, 1.1, 1.4],
+  "ramped_reps": 5,
+  "ramping": [
+    { "start": "2026-11", "reps": 2 },
+    { "start": "2026-12", "reps": 1 }
+  ],
+  "attrition": 15,
+  "backfill_months": 2,
+  "planned_hires": [
+    { "start": "2027-02", "reps": 1 },
+    { "start": "2027-04", "reps": 1 }
+  ],
+  "earliest_hire": "2027-03"
+}

@@ -40,7 +40,7 @@ Useful options:
 - `--commit-probability 60` is for a file with a probability column and no `--stages`. A stage whose median probability is under that number is early. The default is 50.
 - `--commit "Commit,Likely"` and `--best-case "Upside,Probable"` name the values that mean each category when the file spells them another way. `--pipeline` and `--omitted` do the same.
 - `--stale-days 21` changes the activity limit.
-- `--closed "Closed Won,Closed Lost,Disqualified"` names the stages that mean a deal is closed.
+- `--closed "Closed Won,Closed Lost,Disqualified"` names the stages that mean a deal is closed. By default a stage is closed when it has the whole word "closed", "won" or "lost" anywhere in it, such as "7 - Closed Won". Pass this list when an open stage has one of those words.
 - `--out flagged-forecast.csv` saves every flagged row with "Category read as" and "Problems" columns. Offer this when there are more flagged rows than fit on the screen.
 - `--day-first` reads 3/4/2026 as 3 April. `--limit 25` prints more rows. `--help` lists everything.
 - `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.

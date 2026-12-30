@@ -66,9 +66,30 @@ The input file is never changed. Nothing is sent anywhere.
 Exit codes: 0 done, 2 could not run.`;
 
 // Whole header names, best first. A header must equal one of these.
+// The funnel_conversion tool of the GTM MCP Server guesses from the same
+// stage and lost at lists, so the same file is read the same way by both.
 const COLUMNS = [
-  { key: "stage", option: "--stage", label: "stage", names: ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "status"] },
-  { key: "lostAt", option: "--lost-at", label: "lost at", names: ["stage before lost", "lost at stage", "lost in stage", "lost stage", "stage when lost", "last stage", "previous stage", "prior stage"] },
+  { key: "stage", option: "--stage", label: "stage", names: ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage", "status"] },
+  {
+    key: "lostAt",
+    option: "--lost-at",
+    label: "lost at",
+    names: [
+      "furthest stage",
+      "furthest stage reached",
+      "stage reached",
+      "stage before lost",
+      "lost at stage",
+      "lost in stage",
+      "lost stage",
+      "stage when lost",
+      "last stage",
+      "last open stage",
+      "stage before close",
+      "previous stage",
+      "prior stage",
+    ],
+  },
   { key: "created", option: "--created", label: "created", names: ["created date", "created at", "created", "create date", "date created", "created on", "open date"] },
 ];
 

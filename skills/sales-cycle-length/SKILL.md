@@ -37,7 +37,7 @@ The plugin's MCP server also has a read-only tool, `sales_cycle`, that works on 
 Useful options:
 
 - `--by Segment` shows the days for each value of one column, won and lost apart.
-- `--won "Closed Won,Signed"` and `--lost "Closed Lost,Disqualified"` name the values that mean each outcome. By default a value with the word "won" in it is won, and one with the word "lost" in it is lost. "Not won" counts as lost.
+- `--won "Closed Won,Signed"` and `--lost "Closed Lost,Disqualified"` name the values that mean each outcome, matched exactly. By default a value with the word "won" in it is won, and one with the word "lost" in it is lost, so "7 - Closed Won" counts. "Not won" counts as lost. A value that is only "win" or "loss" counts too.
 - `--from 2026-07-01` and `--to 2026-09-30` count only deals closed between those days, both included.
 - `--min-sample 20` changes how many deals a line needs before it is shown without a small-sample warning. The default of 10 is a setting, not a standard.
 - `--out counted-deals.csv` saves every counted and flagged deal with "Outcome", "Days to close" and "Problem" columns. Offer this when the user wants to fix the flagged rows or check which deals were counted.

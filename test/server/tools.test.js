@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.5.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
 // Each tool, called the way the protocol layer calls it.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -33,9 +33,9 @@ const fails = (name, args, pattern, root) => {
   assert.deepEqual(outcome.logged, []);
 };
 
-test("there are sixteen tools, in a fixed order, each with a name, a description and a strict schema", () => {
+test("there are eighteen tools, in a fixed order, each with a name, a description and a strict schema", () => {
   const list = tools.definitions();
-  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard"]);
+  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard", "sales_capacity", "cac_payback_ltv"]);
   assert.deepEqual(tools.definitions(), list);
   list.forEach((tool) => {
     assert.match(tool.name, /^[a-z_]{1,64}$/);
@@ -51,10 +51,23 @@ test("there are sixteen tools, in a fixed order, each with a name, a description
       if (rule.type === "string") assert.ok(rule.maxLength <= 1024, `${tool.name}.${key} has no length limit`);
       if (rule.type === "integer" || rule.type === "number") assert.ok(rule.maximum !== undefined, `${tool.name}.${key} has no upper bound`);
       if (rule.type === "array") {
-        assert.ok(rule.maxItems <= 100 && ["string", "number"].includes(rule.items.type), `${tool.name}.${key}`);
-        // A list holds short text, or numbers with a top and a bottom.
+        assert.ok(rule.maxItems <= 100 && ["string", "number", "object"].includes(rule.items.type), `${tool.name}.${key}`);
+        // A list holds short text, or numbers with a top and a bottom. Only the
+        // two calculators take a list of rows, and a row names its few keys,
+        // each one short text, a bounded number or true and false.
         if (rule.items.type === "string") assert.ok(rule.items.maxLength <= 200, `${tool.name}.${key}`);
-        else assert.ok(rule.items.maximum !== undefined && (rule.items.minimum !== undefined || rule.items.exclusiveMinimum !== undefined), `${tool.name}.${key}`);
+        else if (rule.items.type === "object") {
+          assert.ok(["sales_capacity.ramping", "sales_capacity.planned_hires", "cac_payback_ltv.spend"].includes(`${tool.name}.${key}`), `${tool.name}.${key}`);
+          assert.equal(rule.items.additionalProperties, false, `${tool.name}.${key}`);
+          assert.ok(Object.keys(rule.items.properties).length <= 3, `${tool.name}.${key}`);
+          rule.items.required.forEach((inner) => assert.ok(Object.hasOwn(rule.items.properties, inner)));
+          Object.entries(rule.items.properties).forEach(([inner, innerRule]) => {
+            assert.match(inner, /^[a-z_]+$/);
+            assert.ok(["string", "number", "boolean"].includes(innerRule.type) && innerRule.description.length > 10, `${tool.name}.${key}.${inner}`);
+            if (innerRule.type === "string") assert.ok(innerRule.maxLength <= 200, `${tool.name}.${key}.${inner}`);
+            if (innerRule.type === "number") assert.ok(innerRule.maximum !== undefined && (innerRule.minimum !== undefined || innerRule.exclusiveMinimum !== undefined), `${tool.name}.${key}.${inner}`);
+          });
+        } else assert.ok(rule.items.maximum !== undefined && (rule.items.minimum !== undefined || rule.items.exclusiveMinimum !== undefined), `${tool.name}.${key}`);
       }
       // An object names every key it may hold, and each key takes one of a fixed list of values.
       if (rule.type === "object") {

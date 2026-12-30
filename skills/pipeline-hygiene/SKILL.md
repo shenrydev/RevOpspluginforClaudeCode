@@ -36,7 +36,7 @@ The plugin's MCP server also has a read-only tool, `pipeline_hygiene`, that work
 Useful options:
 
 - `--stale-days 21` and `--stage-days 45` change the two limits.
-- `--closed "Closed Won,Closed Lost,Disqualified"` names the stages that mean a deal is closed. By default a stage is closed when it starts with "Closed", or is "Won" or "Lost".
+- `--closed "Closed Won,Closed Lost,Disqualified"` names the stages that mean a deal is closed. By default a stage is closed when it has the whole word "closed", "won" or "lost" anywhere in it, such as "7 - Closed Won". Pass this list when an open stage has one of those words.
 - `--out flagged-deals.csv` saves every flagged row with a "Problems" column. Offer this when there are more flagged rows than fit on the screen.
 - `--day-first` reads 3/4/2026 as 3 April.
 - `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
