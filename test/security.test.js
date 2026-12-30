@@ -260,8 +260,39 @@ test("the documents carry no sales language, no markup and only the links they s
     assert.doesNotMatch(text, new RegExp(["hire" + " me", "book a" + " call", "schedule a" + " demo", "pricing" + " plan", "free" + " trial", "contact" + " sales", "spon" + "sor", "don" + "ate"].join("|"), "i"), file);
     assert.doesNotMatch(text, /<script|<img|<iframe|<a /i, file);
   });
-  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator)$)/;
+  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator)$)/;
   ["README.md", "SECURITY.md", "CHANGELOG.md"].forEach((file) => (h.read(file).match(/https?:\/\/[^\s)>\]`]+/g) || []).forEach((link) => assert.match(link, allowed, `${file}: ${link}`)));
+});
+
+test("the README table of other tools lists every tool in the series but this one, with no count that can go stale", () => {
+  const section = h.read("README.md").split("## More free GTM tools")[1].split("\n## ")[0];
+  const rows = section.split("\n").filter((line) => /^\| \[/.test(line));
+  assert.deepEqual(rows.map((line) => /^\| \[([^\]]+)\]/.exec(line)[1]), [
+    "Speed-to-Lead Calculator",
+    "CRM Dedupe Auditor",
+    "Rev Share and Payout Calculator",
+    "Dedupe CLI",
+    "GTM Agent Skills",
+    "GTM MCP Server",
+    "Awesome GTM Engineering",
+    "Agent Guardrail Starter",
+    "GTM Systems Scorecard",
+    "ICP Account Scorer",
+    "Reverse Funnel Calculator",
+    "Pipeline Coverage Calculator",
+    "Account Research Brief",
+    "Call Transcript to CRM Notes",
+    "Sales Capacity Planner",
+    "CAC Payback and LTV Calculator",
+  ]);
+  // Each row has a page on the site, a plain line and a link to its source. This plugin is not in its own table.
+  rows.forEach((line) => assert.match(line, /^\| \[[^\]]+\]\(https:\/\/seankhenry\.com\/tools\/[a-z-]+\) \| [^|]+ \| \[Source\]\(https:\/\/github\.com\/shenrydev\/[A-Za-z-]+\) \|$/, line));
+  assert.ok(!rows.some((line) => /revops-plugin|RevOpspluginforClaudeCode/.test(line)));
+  assert.equal(new Set(rows.map((line) => /\(https:\/\/seankhenry\.com\/tools\/([a-z-]+)\)/.exec(line)[1])).size, rows.length);
+  // No count of the tools, or of another tool's skills or tools, which goes stale when one is added.
+  assert.match(section, /This is one of a series of open source tools\./);
+  assert.doesNotMatch(section, /\bone of (\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i);
+  assert.doesNotMatch(section, /\b(\d+|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty) (skills|tools|projects)\b/i);
 });
 
 test("the security document makes each promise the tests hold, and names how to report a problem", () => {

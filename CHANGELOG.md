@@ -9,6 +9,7 @@ Commands for capacity and unit economics, as skills and as tools. The plugin now
 - Each of the two skills keeps its math in one file beside its script, `capacity-plan.js` and `ltv-model.js`. Each is the same file, byte for byte, as the copy in `server/lib/`, and a test holds them equal, so the script and the tool give the same report on the same numbers. On the sample plan both are short by $1,067,281 and need 3 more hires. On the sample numbers both give a CAC of $4,500 and a gross margin payback of 11.3 months.
 - The `explain-my-export` skill and the `revops-analyst` agent know the two new checks.
 - `upstream.json` records the new commits, the new versions and the SHA-256 of every new or changed file. The copy of `lib/match.js` is unchanged.
+- The README table of other tools lists every tool in the series.
 
 Fixes from a code review of the plugin's own words:
 
