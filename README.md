@@ -1,18 +1,18 @@
 # RevOps plugin for Claude Code
 
-One install gives a RevOps person eighteen skills, one analyst agent and a local, read-only MCP server with sixteen tools, for work on CRM exports: pipeline hygiene, forecast record checks, speed to lead, lead routing, account scoring, UTM checks, duplicates, data health, funnel conversion, sales cycle length and pipeline coverage. It also works back from a revenue target to the leads it takes, and scores your go-to-market systems from your own answers.
+One install gives a RevOps person twenty skills, one analyst agent and a local, read-only MCP server with eighteen tools, for work on CRM exports: pipeline hygiene, forecast record checks, speed to lead, lead routing, account scoring, UTM checks, duplicates, data health, funnel conversion, sales cycle length and pipeline coverage. It also works back from a revenue target to the leads it takes, scores your go-to-market systems from your own answers, checks a sales capacity plan against a bookings target, and works out CAC, payback and lifetime value from your own numbers.
 
 Everything is in this repository. Nothing is downloaded when a skill or a tool runs. There are no dependencies, no hooks, no install scripts and no network code. Your files stay on your machine.
 
-Version 0.4.0. MIT license. More about it: https://seankhenry.com/tools/revops-plugin
+Version 0.5.0. MIT license. More about it: https://seankhenry.com/tools/revops-plugin
 
 ## What is inside
 
 | Part | What it is |
 |---|---|
-| 18 skills | Plain instruction files. Fifteen come from the open source GTM Agent Skills pack, version 0.5.0. Three are new and combine the pieces. |
-| 13 scripts | Small Node programs that thirteen of the skills run on a file you name. Copied unchanged from GTM Agent Skills. |
-| 1 MCP server | The open source GTM MCP Server, version 0.5.0, copied unchanged into `server/`. Sixteen read-only tools, confined to one folder you choose. |
+| 20 skills | Plain instruction files. Seventeen come from the open source GTM Agent Skills pack, version 0.6.0. Three are new and combine the pieces. |
+| 15 scripts | Small Node programs that fifteen of the skills run on a file you name. Copied unchanged from GTM Agent Skills. |
+| 1 MCP server | The open source GTM MCP Server, version 0.6.0, copied unchanged into `server/`. Eighteen read-only tools, confined to one folder you choose. |
 | 1 agent | `revops-analyst`, a careful analyst that cites the file and column behind every number. |
 | 14 sample files | Made-up exports in `sample/` to try everything on. |
 
@@ -74,6 +74,8 @@ These three are instructions only. They use the MCP tools, ask before reading an
 | `/revops:pipeline-coverage` | Whether your open deals are enough pipeline to reach a target, at your own win rate, and how many more deals you need by when. | Script |
 | `/revops:reverse-funnel` | Works back from a revenue target to the count each stage needs, and the date each must exist by. You give the rates. | Script |
 | `/revops:gtm-systems-scorecard` | Thirty questions about your go-to-market systems in six areas, scored, with the gaps ranked and a 90 day plan. | Script |
+| `/revops:sales-capacity` | What your team is expected to book in a period from your own quota, attainment and ramp, the gap to a bookings target, and how many more hires close it by when. | Script |
+| `/revops:cac-payback-ltv` | CAC, payback and lifetime value from your own spend, customers, revenue, margin and churn, with every definition stated. | Script |
 | `/revops:utm-audit` | UTM tags on a list of links. Links are read as text and never opened. | Script |
 | `/revops:crm-dedupe` | Likely duplicate records, with the reason each group matched. Can leave out values you name, and explain one record. Audit only. | MCP tools |
 | `/revops:cold-email-review` | A checklist review and a rewrite of an outbound email you paste. | Text only |
@@ -88,7 +90,7 @@ The scripts can save a file of flagged rows when you pass `--out`. The MCP tools
 
 It reports each number with the file and column it came from, never fills in a number the file does not hold, and says when a file or a group is too small to compare.
 
-## The sixteen MCP tools
+## The eighteen MCP tools
 
 The bundled server is named `gtm`. Every tool only reads.
 
@@ -110,12 +112,16 @@ The bundled server is named `gtm`. Every tool only reads.
 | `reverse_funnel` | Works back from a revenue target to the count each funnel stage needs at your rates, and the last day each can be created. Reads no file. |
 | `pipeline_coverage` | Works out the gap to target, the coverage you have and the coverage your win rate calls for, the pipeline that cannot close in time and the new deals needed. |
 | `systems_scorecard` | Scores your answers to thirty questions in six areas, with a level, the gaps ranked and a 90 day plan. Reads no file. |
+| `sales_capacity` | Works out the bookings a team is expected to produce in a period from your quota, attainment, ramp, attrition and planned hires, the gap to a target, the hires that close it and the latest month each can start. Reads no file. |
+| `cac_payback_ltv` | Works out CAC, gross margin payback beside simple revenue payback, the break-even month, expected lifetime, lifetime value capped, uncapped and discounted, and LTV to CAC, from your own numbers. Reads no file. |
 
 `find_duplicates` and `explain_match` take `ignore_values`: values that must never link records, such as a shared switchboard number, a shared mailbox or a parent company's website. Name the value when you ask, and the agent passes it on.
 
 `funnel_conversion` needs `stages`: your stages in order, earliest first, ending with the stage that means won. It marks a rate that starts from fewer than 30 records as too few to trust, and `min_records` changes that line. `sales_cycle` takes `segment_column` to break the numbers down by one column, and `result_column` when the won or lost result is in a column it did not pick.
 
 `pipeline_coverage` needs `target`, `win_rate`, `cycle_days`, `as_of` and `period_end`. Each is your own number or date. It has no defaults for them, and the coverage it says you need is 1 divided by your win rate. `reverse_funnel` needs `target`, `deal_size`, `stages` and `rates`, and gives create by dates when you add `stage_days` and `period_end`. `systems_scorecard` takes `answers`, one for each question you can answer. These two work on what you tell them and open no file.
+
+`sales_capacity` needs `first_month`, `quota` and `attainment`, and takes a `target`, a `ramp`, `attrition`, `planned_hires` and the rest of a plan when you have them. `cac_payback_ltv` needs `spend`, `customers`, `revenue`, `margin` and `churn`, with `revenue_unit` and `churn_unit` to say a month or a year. Every number is yours. Neither tool has a default rate, holds a benchmark or opens a file. Ask for a capacity plan, or for CAC payback and LTV, give the numbers, and the matching skill calls the tool. When the tool is not available, the skill runs its script on a small file of the same numbers.
 
 ## Try it in five minutes
 
@@ -139,6 +145,8 @@ Then run `/plugin configure revops@shenrydev-gtm` and set the exports folder to 
 8. **Coverage.** Ask: "Run pipeline coverage on open-deals.csv as of 2027-02-15. The target is 1,000,000, 380,000 is closed won, our win rate is 25 percent, the cycle is 40 days, the period ends 2027-03-31 and the average deal is 35,000." Expect 2.01x coverage from pipeline that can close in time against the 4.00x needed, an expected shortfall of 309,000, and 36 new deals needed by 2027-02-19.
 9. **Reverse funnel.** Ask: "Work back from a target of 500,000 at 18,000 a deal, with the stages Lead, Qualified lead, Meeting, Opportunity, Closed won and the rates 25, 40, 50 and 22 percent." Expect 28 deals needed and 2,526 leads. This one reads no file.
 10. **Scorecard.** Run `/revops:gtm-systems-scorecard` and ask it to score the sample answers that come with the skill. Expect an overall score of 39%, the level Ad hoc, and 19 gaps. To answer the thirty questions for your own team, run it with no file.
+11. **Capacity.** Run `/revops:sales-capacity` and ask it to use the sample plan that comes with the skill. Expect a shortfall of $1,067,281 against a target of $6,800,000, and 3 more hires starting in Mar 2027, which is 2.64 before rounding up. This one reads no export.
+12. **Unit economics.** Run `/revops:cac-payback-ltv` and ask it to use the sample numbers that come with the skill. Expect a CAC of $4,500, a gross margin payback of 11.3 months beside a simple revenue payback of 9 months, a break-even in month 13, and a headline lifetime value of $12,111, which is 2.7x CAC. This one reads no export either.
 
 For the full run, ask for `/revops:weekly-revops-review` with the date 2026-12-15 and the period end 2026-12-31. The forecast part uses `forecast.csv` and should report 8 of 15 commit and best case deals with a problem. Give it the stages from step 6 and it also runs funnel conversion and sales cycle length on `deal-history.csv`. In a folder with no such file, the summary says "Funnel conversion: not run." and "Sales cycle length: not run." with the reason.
 
@@ -195,9 +203,10 @@ What the plugin cannot promise: a skill is guidance to an agent, not a lock. The
 - The funnel script and the `funnel_conversion` tool count differently. The tool takes the won stage as the last item of `stages` and leaves out a lost record when no column says how far it got. The script adds won itself and counts such a record in the first stage only. On `deal-history.csv` the tool places 46 of 48 records and the script places all 48.
 - The coverage script and the `pipeline_coverage` tool ask for different things. The tool takes the date as `as_of` and needs `cycle_days`. The script takes `--today`, treats the cycle as optional, and adds a table by owner. In `sample/open-deals.csv` the last stage is named "Contract sent". In the skill's own sample it is named "Contract".
 - Pipeline coverage, as a script and as a tool, reads amounts and dates more widely than the other checks: a currency sign or a three letter code, a comma as the decimal mark, a date with a month name, and day first dates worked out from the file. A percent is not read as an amount. The day comes first only when a first number in the file is above 12 and no second number is. When no date settles it, the result says the dates were read month first. The other checks read `3/4/2026` month first unless you say otherwise.
-- Pipeline coverage counts a stage as closed when it has the whole word closed, won or lost anywhere in it, such as "7 - Closed Won" or "Deal Won". The `pipeline_hygiene` and `check_forecast` tools count a stage as closed when it starts with "Closed", or is "Won" or "Lost". Pass `closed_stages` to any of the three to name the closed stages yourself.
-- `reverse_funnel` and `systems_scorecard` read no file. The matching skill scripts read a small file of stages, or a file of answers, that you or the agent write.
-- Pipeline coverage and the reverse funnel are arithmetic on the numbers you give. The scorecard scores what you tell it and compares you with no one.
+- Pipeline coverage, pipeline hygiene and the forecast check count a stage as closed when it has the whole word closed, won or lost anywhere in it, such as "7 - Closed Won" or "Deal Won". Before version 0.5.0 of this plugin, pipeline hygiene and the forecast check counted a stage as closed only when it started with "Closed", or was "Won" or "Lost", so a numbered stage name that used to count as open is now closed. Check saved numbers against a new run. Pass `closed_stages` to any of the three tools to name the closed stages yourself.
+- `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv` read no file. The matching skill scripts read a small file of stages, of answers or of numbers that you or the agent write. A plan or numbers file over 64 KB, or one with a key the script does not know, is refused.
+- Pipeline coverage, the reverse funnel, sales capacity and CAC payback and LTV are arithmetic on the numbers you give. None holds a benchmark, and none says whether a figure is good. The scorecard scores what you tell it and compares you with no one.
+- Sales capacity knows nothing about pipeline that already exists or deals already booked, and it spreads attrition evenly over the year. CAC payback and LTV works on averages for one period, with logo churn, and does not replace a cohort analysis.
 - No cleaned files and no merging. See the note on `crm-dedupe` above.
 - The checks look at record keeping. They do not forecast revenue or say whether a deal will close. A conversion rate or a cycle length describes the records in the file.
 - Default limits, such as 30 days without activity or a 5 minute response target, are settings and not standards.

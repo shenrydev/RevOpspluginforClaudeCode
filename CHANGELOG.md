@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0
+
+Commands for capacity and unit economics, as skills and as tools. The plugin now has twenty skills, fifteen scripts and eighteen read-only tools.
+
+- The bundled server moves to GTM MCP Server 0.6.0, with two new tools. `sales_capacity` works out what a sales team is expected to book in a period from your own quota, attainment, ramp, non-selling time, seasonality, attrition and planned hires, the gap to a target, how many more hires close it, and the latest month each can start. `cac_payback_ltv` works out customer acquisition cost, gross margin payback beside simple revenue payback, the break-even month, expected lifetime, lifetime value capped, uncapped and discounted, and LTV to CAC. Both read no file, take only your own numbers and hold no benchmarks.
+- The copied skills move to GTM Agent Skills 0.6.0, with two new skills, `sales-capacity` and `cac-payback-ltv`. Each has a script and a sample. Ask for a capacity plan, or for CAC payback and LTV, and the skill uses the matching tool when the numbers come from the conversation. When the tool is not available, or you already have a file of the numbers, it runs its script.
+- Each of the two skills keeps its math in one file beside its script, `capacity-plan.js` and `ltv-model.js`. Each is the same file, byte for byte, as the copy in `server/lib/`, and a test holds them equal, so the script and the tool give the same report on the same numbers. On the sample plan both are short by $1,067,281 and need 3 more hires. On the sample numbers both give a CAC of $4,500 and a gross margin payback of 11.3 months.
+- The `explain-my-export` skill and the `revops-analyst` agent know the two new checks.
+- `upstream.json` records the new commits, the new versions and the SHA-256 of every new or changed file. The copy of `lib/match.js` is unchanged.
+
+Results that change in this version, from the fixes in the two copied projects. Check any saved numbers against a new run:
+
+- Pipeline hygiene and the forecast check, as scripts and as tools, now count a stage as closed when it has the whole word closed, won or lost anywhere in it, such as "7 - Closed Won". Before, the stage had to start with "Closed", or be "Won" or "Lost". Pipeline coverage already worked this way, so the three agree.
+- The `sales_cycle` tool now reads won and lost from whole words, so a numbered stage such as "7 - Closed Won" is measured, and its result states the rule in `Won means` and `Lost means` lines. The sales cycle script also reads "win", "loss" and values written with an underscore.
+- The funnel script, the sales cycle script and the coverage script guess their columns from the same header lists as the tools. The funnel script now finds the "Furthest Stage" column in `sample/deal-history.csv` on its own and places 12 of the 14 lost records by it.
+- A file with the same header more than once: the first keeps its name and each repeat gets a number that no other header in the file has.
+- `max_shared` in `find_duplicates` and `explain_match` has a maximum of 2,000, and a call that asks for too much comes back with a plain message.
+
 ## 0.4.0
 
 Three new checks, as skills and as tools. The plugin now has eighteen skills and sixteen read-only tools.

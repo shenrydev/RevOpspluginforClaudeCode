@@ -56,8 +56,8 @@ test("the only files are plain text of a few known kinds", () => {
   });
   // The only JavaScript outside the tests is the server and the skill scripts.
   assert.deepEqual(all.filter((file) => file.endsWith(".js") && !file.startsWith("test/")).sort(), shipped.slice().sort());
-  assert.equal(serverCode.length, 23);
-  assert.equal(scriptCode.length, 40);
+  assert.equal(serverCode.length, 25);
+  assert.equal(scriptCode.length, 48);
 });
 
 test("the icon is the only file that is not text, and it is the picture it should be", () => {
@@ -101,7 +101,7 @@ test("the shipped code cannot reach the network, run programs, or run text as co
     /\bexec(Sync|File|FileSync)?\s*\(\s*["'`]|\bspawn(Sync)?\s*\(|\bfork\s*\(/,
     /WebAssembly|\bimport\s*\(|createRequire|process\.mainModule|module\.constructor/,
   ];
-  assert.equal(shipped.length, 63);
+  assert.equal(shipped.length, 73);
   shipped.forEach((file) => {
     const code = codeOnly(h.read(file));
     banned.forEach((pattern) => assert.doesNotMatch(code, pattern, `${file} matches ${pattern}`));
@@ -151,9 +151,10 @@ test("in the skill scripts only common.js touches the file system", () => {
 
 test("the two question files hold data only: they load nothing, touch nothing, and name only pages of this series", () => {
   const QUESTIONS = ["server/lib/questions.js", "skills/gtm-systems-scorecard/scripts/questions.js"];
-  // They are the only files in a scripts folder or in the server that are neither a script, a helper nor a module with logic.
-  assert.deepEqual(scriptCode.filter((file) => !["common.js", "csv.js"].concat(Object.values(h.SCRIPTS)).includes(path.posix.basename(file))), [QUESTIONS[1]]);
-  assert.deepEqual(Object.values(h.DATA).flat(), ["questions.js"]);
+  // Beside its script and the two helpers, a scripts folder may hold one more file: the questions, or the math of a calculator.
+  const MATH_FILES = Object.entries(h.MATH).map(([skill, file]) => `skills/${skill}/scripts/${file}`);
+  assert.deepEqual(scriptCode.filter((file) => !["common.js", "csv.js"].concat(Object.values(h.SCRIPTS)).includes(path.posix.basename(file))), MATH_FILES.concat([QUESTIONS[1]]).sort());
+  assert.deepEqual(Object.values(h.DATA).flat().sort(), ["capacity-plan.js", "ltv-model.js", "questions.js"]);
   QUESTIONS.forEach((file) => {
     const code = codeOnly(h.read(file));
     assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*[({"']|\bprocess\s*\.|\bglobalThis\b|\bfs\s*\.|=>|\bfunction\b|\bnew\s+[A-Z]/, `${file} holds more than data`);
@@ -166,6 +167,22 @@ test("the two question files hold data only: they load nothing, touch nothing, a
   assert.deepEqual(loaders.sort(), ["server/lib/scorecard.js", "server/lib/tools.js", "skills/gtm-systems-scorecard/scripts/scorecard.js"]);
   // No other shipped file holds a web address outside a comment, so no result can carry one that is not listed above.
   shipped.filter((file) => !QUESTIONS.includes(file)).forEach((file) => assert.doesNotMatch(codeOnly(h.read(file)), /https?:\/\/[a-z0-9]/i, `${file} holds an address`));
+});
+
+test("the two math files load nothing and touch nothing, are the same bytes in the server and in the skill, and only their own script and the tool list load them", () => {
+  assert.deepEqual(h.MATH, { "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js" });
+  const files = h.readJson("upstream.json").files;
+  Object.entries(h.MATH).forEach(([skill, name]) => {
+    const inSkill = `skills/${skill}/scripts/${name}`;
+    const inServer = `server/lib/${name}`;
+    assert.equal(h.read(inSkill), h.read(inServer), name);
+    assert.equal(files[inSkill], files[inServer], name);
+    const code = codeOnly(h.read(inSkill));
+    assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*[({"']|\bprocess\s*\.|\bglobalThis\b|\bfs\s*\.|\bDate\.now\b|new Date\(\s*\)|Math\.random/, `${name} does more than arithmetic on what it is given`);
+    assert.doesNotMatch(h.read(inSkill), /https?:\/\//, `${name} holds an address`);
+    const loaders = shipped.filter((file) => new RegExp("require\\(\\s*[\"']\\./" + name.replace(".", "\\.") + "[\"']\\s*\\)").test(h.read(file)));
+    assert.deepEqual(loaders.sort(), ["server/lib/tools.js", `skills/${skill}/scripts/${h.SCRIPTS[skill]}`], name);
+  });
 });
 
 test("the MCP entry runs only the bundled server, on the folder from the setting", () => {
@@ -193,7 +210,7 @@ test("every copied file matches the recorded SHA-256, and nothing copied is unli
   });
   const copied = all.filter((file) => /^server\//.test(file) || /^sample\//.test(file) || /^skills\/[^/]+\/(scripts|sample)\//.test(file));
   assert.deepEqual(Object.keys(upstream.files), copied, "the list and the folders hold the same files");
-  assert.equal(copied.length, 109);
+  assert.equal(copied.length, 121);
   copied.forEach((file) => {
     const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));
     assert.ok(!bytes.includes(13), `${file} has a carriage return, so its hash would differ between systems`);
@@ -215,7 +232,7 @@ test("the shared helpers are the same in every skill, and the sample folder hold
 
 test("the sample data is made up: .example domains and 555-01 phone numbers", () => {
   const samples = all.filter((file) => /(^|\/)sample\//.test(file));
-  assert.equal(samples.length, 44);
+  assert.equal(samples.length, 46);
   samples.forEach((file) => {
     const text = h.read(file);
     (text.match(/@[a-z0-9.-]+/gi) || []).forEach((host) => assert.match(host, /\.example$/i, `${file}: ${host}`));

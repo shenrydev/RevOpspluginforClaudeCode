@@ -4,9 +4,9 @@ This plugin works on CRM exports, lead lists and campaign links. That is custome
 
 There are three kinds of thing in this repository, and they carry different risks:
 
-- **The MCP server.** One Node program under `server/`, with sixteen tools. What it can do is fixed by its code, and tests check it. It only reads.
-- **Scripts.** Thirteen small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
-- **Instructions.** Eighteen `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **The MCP server.** One Node program under `server/`, with eighteen tools. What it can do is fixed by its code, and tests check it. It only reads.
+- **Scripts.** Fifteen small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
+- **Instructions.** Twenty `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the plugin does and does not contain
 
@@ -25,13 +25,15 @@ There are three kinds of thing in this repository, and they carry different risk
 - It has no code that writes, renames or deletes a file.
 - It keeps nothing between calls. There is no cache and no settings file.
 - Links in a file are read as text. It has no code that could open one.
-- Two tools, `reverse_funnel` and `systems_scorecard`, read no file at all. They work on the arguments they are given.
+- Four tools, `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv`, read no file at all. They work on the arguments they are given.
+- `sales_capacity` and `cac_payback_ltv` take numbers, a few names to show, and rows with a fixed list of keys. An argument or a row key they do not know is refused. No argument is used as a file name.
 - `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap, and the name and web address of a free tool beside some of them. That is text for a person to weigh, and the result says so in its text and in the `note` field of its structured data. The scorecard script says the same under its plan heading and in its JSON as `firstStepsNote`. Nothing opens the address.
 
 ## What the scripts do with your file
 
-- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else. For `reverse-funnel.js` that file is a small list of stages and rates, and for `scorecard.js` it is a list of answers.
+- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else. For `reverse-funnel.js` that file is a small list of stages and rates, and for `scorecard.js` it is a list of answers. For `capacity.js` and `cac-ltv.js` it is a small JSON file of numbers, of at most 64 KB, in which only a fixed list of keys is allowed.
 - `scorecard.js` also loads `questions.js` from its own folder. That file holds the thirty questions as data and loads nothing. Like the tool, the script prints the web address of a free tool beside some gaps, as text.
+- `capacity.js` also loads `capacity-plan.js`, and `cac-ltv.js` also loads `ltv-model.js`, each from its own folder. Those two files hold the math and load nothing. Each is the same file, byte for byte, as the copy in `server/lib/`, so the script and the tool give the same answer on the same numbers.
 - It never changes a file it reads.
 - It writes a file only when you pass `--out`, and only to the path you give.
 - It will not replace a file that already exists unless you pass `--force`.
@@ -77,6 +79,7 @@ node skills/pipeline-hygiene/scripts/pipeline.js sample/opportunities.csv --toda
 | A rubric or rules file that does more than it should | Both are checked strictly. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. |
 | An ignore list used to do more than ignore | `ignore_values` in `find_duplicates` and `explain_match` holds text to compare and nothing else: at most 100 values of at most 200 characters each. A value is never used as a file name, a pattern or a property name, and it is not repeated in the result. |
 | An answers list used to do more than answer | `answers` in `systems_scorecard` may hold only the thirty question ids, each with one of six fixed values. An unknown key is refused, and the checked answers are copied into an object with no prototype. |
+| A plan or a numbers file used to do more than give numbers | `capacity.js` and `cac-ltv.js` check every key against a fixed list, at the top and in every row, so `__proto__` and any unknown key are refused by name, and a file over 64 KB is refused. The file they save with `--out` holds months and numbers only, so no text from the input reaches it. The `sales_capacity` and `cac_payback_ltv` tools check their arguments the same way. |
 | A result that sends someone to an unexpected address | The only web addresses in a tool result or a script's output are the fixed pages of free tools in the two `questions.js` files, shown beside some scorecard gaps. A test checks that each one is a page under `seankhenry.com/tools/`. No address is built from an argument or a file, and nothing opens one. |
 | Running text as code | The server and the scripts have no `eval`, build no functions from text, and start no other programs. |
 | A skill telling an agent to do something unsafe | Every `SKILL.md` ends with a "Never" list. The three skills written for the plugin and the agent tell the agent to ask before reading outside the exports folder and never to send file contents anywhere. Tests check each of these. |
@@ -100,6 +103,7 @@ Tests in the `test` folder check these on every change, so a later edit cannot q
 - Nothing here checks that the data in a file is true.
 - The forecast check looks at record keeping. Its output is not a forecast.
 - Pipeline coverage and the reverse funnel are arithmetic on numbers you give: a target, a win rate, conversion rates, a cycle length. Nothing checks that those numbers are right, and an expected landing or a count of leads is not a forecast.
+- Sales capacity and CAC payback and LTV are arithmetic on numbers you give too: a quota, an attainment, a ramp, spend, churn. Nothing checks that those numbers are right. A capacity figure is not a forecast, and neither check holds a benchmark or says what a good figure is.
 - The scorecard scores the answers it is given. It cannot tell whether they are true, and its levels compare you with no other company.
 - The funnel conversion and sales cycle checks count records as the file holds them. A rate or a number of days is not a prediction, and a wrong stage order gives wrong rates with nothing to show it.
 

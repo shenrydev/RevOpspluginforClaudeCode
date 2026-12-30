@@ -78,11 +78,11 @@ test("the package file is private, with no dependencies and no script but test",
   ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies", "bin", "main", "exports", "workspaces"].forEach((key) => assert.equal(pkg[key], undefined, key));
 });
 
-test("there are exactly eighteen skills, each a folder with only SKILL.md, scripts and sample", () => {
+test("there are exactly twenty skills, each a folder with only SKILL.md, scripts and sample", () => {
   const fs = require("node:fs");
   const folders = fs.readdirSync(path.join(h.root, "skills")).sort();
   assert.deepEqual(folders, h.SKILLS);
-  assert.equal(folders.length, 18);
+  assert.equal(folders.length, 20);
   folders.forEach((name) => {
     const entries = fs.readdirSync(path.join(h.root, "skills", name)).sort();
     entries.forEach((entry) => assert.ok(["SKILL.md", "scripts", "sample"].includes(entry), `${name}/${entry}`));
@@ -199,7 +199,7 @@ test("the three new skills use only real tools and skills, ask before leaving th
   const uses = {
     "weekly-revops-review": ["list_files", "pipeline_hygiene", "check_forecast", "speed_to_lead", "data_health", "funnel_conversion", "sales_cycle", "pipeline_coverage"],
     "crm-health-check": ["preview_file", "data_health", "find_duplicates", "audit_lead_routing"],
-    "explain-my-export": ["list_files", "preview_file", "pipeline_coverage", "reverse_funnel", "systems_scorecard"],
+    "explain-my-export": ["list_files", "preview_file", "pipeline_coverage", "reverse_funnel", "systems_scorecard", "sales_capacity", "cac_payback_ltv"],
   };
   h.PLUGIN_ONLY.forEach((name) => {
     const text = h.read(`skills/${name}/SKILL.md`);
@@ -272,8 +272,8 @@ test("the weekly review runs pipeline coverage only with the user's own numbers,
   assert.ok(h.read("CHANGELOG.md").includes('"Pipeline coverage: not run."'));
 });
 
-test("the three newest skills name their matching tool, and the agent and the export explainer know all three", () => {
-  const pairsOf = { "pipeline-coverage": "pipeline_coverage", "reverse-funnel": "reverse_funnel", "gtm-systems-scorecard": "systems_scorecard" };
+test("the five newest skills name their matching tool, and the agent and the export explainer know all five", () => {
+  const pairsOf = { "pipeline-coverage": "pipeline_coverage", "reverse-funnel": "reverse_funnel", "gtm-systems-scorecard": "systems_scorecard", "sales-capacity": "sales_capacity", "cac-payback-ltv": "cac_payback_ltv" };
   const tools = require("../server/lib/tools.js").definitions();
   const agent = h.read("agents/revops-analyst.md");
   const explain = h.read("skills/explain-my-export/SKILL.md");
@@ -295,11 +295,11 @@ test("the three newest skills name their matching tool, and the agent and the ex
   assert.match(agent, /Never supply a rate, a deal size or a stage length yourself/);
   assert.match(agent, /Never answer a question for them/);
   assert.match(agent, /Neither is a forecast/);
-  assert.match(explain, /Two checks need no export/);
+  assert.match(explain, /Four checks need no export/);
   // The README says which tools read no file, and the security document does too.
-  const table = readme.split("## The sixteen MCP tools")[1].split("\n## ")[0];
+  const table = readme.split("## The eighteen MCP tools")[1].split("\n## ")[0];
   h.TOOLS.forEach((tool) => assert.equal(new RegExp("^\\| `" + tool + "` \\|.*Reads no file\\. \\|$", "m").test(table), h.NO_FILE_TOOLS.includes(tool), tool));
-  assert.match(h.read("SECURITY.md"), /Two tools, `reverse_funnel` and `systems_scorecard`, read no file at all/);
+  assert.match(h.read("SECURITY.md"), /Four tools, `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv`, read no file at all/);
 });
 
 test("the argument names the skills and the agent teach are real arguments of the tools", () => {
@@ -314,11 +314,11 @@ test("the argument names the skills and the agent teach are real arguments of th
   });
 });
 
-test("the server's tools are the sixteen the documents list, in the same order", () => {
+test("the server's tools are the eighteen the documents list, in the same order", () => {
   const tools = require("../server/lib/tools.js");
   assert.deepEqual(tools.definitions().map((tool) => tool.name), h.TOOLS);
-  assert.equal(h.TOOLS.length, 16);
-  const table = Array.from(readme.split("## The sixteen MCP tools")[1].split("\n## ")[0].matchAll(/^\| `([a-z_]+)` \|/gm), (found) => found[1]);
+  assert.equal(h.TOOLS.length, 18);
+  const table = Array.from(readme.split("## The eighteen MCP tools")[1].split("\n## ")[0].matchAll(/^\| `([a-z_]+)` \|/gm), (found) => found[1]);
   assert.deepEqual(table, h.TOOLS);
   const agent = h.read("agents/revops-analyst.md");
   h.TOOLS.forEach((tool) => assert.ok(agent.includes("`" + tool + "`"), `the agent names ${tool}`));
@@ -366,20 +366,20 @@ test("the README lists every skill by its slash name, and nothing that is not a 
 
 test("the counts in the documents are the counts in the repository", () => {
   const count = (pattern) => h.filesUnder("").filter((file) => pattern.test(file)).length;
-  assert.equal(count(/^skills\/[^/]+\/SKILL\.md$/), 18);
-  assert.equal(Object.keys(h.SCRIPTS).length, 13);
+  assert.equal(count(/^skills\/[^/]+\/SKILL\.md$/), 20);
+  assert.equal(Object.keys(h.SCRIPTS).length, 15);
   assert.equal(count(/^sample\//), 14);
   assert.equal(count(/^sample\/.*\.(csv|tsv|txt)$/), 12);
-  assert.match(readme, /eighteen skills, one analyst agent and a local, read-only MCP server with sixteen tools/);
-  assert.match(readme, /\| 18 skills \|/);
-  assert.match(readme, /\| 13 scripts \|/);
+  assert.match(readme, /twenty skills, one analyst agent and a local, read-only MCP server with eighteen tools/);
+  assert.match(readme, /\| 20 skills \|/);
+  assert.match(readme, /\| 15 scripts \|/);
   assert.match(readme, /\| 14 sample files \|/);
-  assert.match(h.read("SECURITY.md"), /One Node program under `server\/`, with sixteen tools/);
-  assert.match(readme, /Sixteen read-only tools/);
-  assert.match(h.read("agents/revops-analyst.md"), /the sixteen read-only tools/);
-  assert.match(h.read("SECURITY.md"), /Thirteen small Node programs/);
-  assert.match(h.read("SECURITY.md"), /Eighteen `SKILL\.md` files and one agent file/);
-  assert.match(manifest.description, /^Eighteen RevOps skills, one analyst agent/);
+  assert.match(h.read("SECURITY.md"), /One Node program under `server\/`, with eighteen tools/);
+  assert.match(readme, /Eighteen read-only tools/);
+  assert.match(h.read("agents/revops-analyst.md"), /the eighteen read-only tools/);
+  assert.match(h.read("SECURITY.md"), /Fifteen small Node programs/);
+  assert.match(h.read("SECURITY.md"), /Twenty `SKILL\.md` files and one agent file/);
+  assert.match(manifest.description, /^Twenty RevOps skills, one analyst agent/);
 });
 
 test("every sample file and command the README names exists", () => {
@@ -389,10 +389,10 @@ test("every sample file and command the README names exists", () => {
     .forEach((command) => command.split(" ").filter((word) => /^(skills|sample)\//.test(word)).forEach((file) => assert.ok(h.exists(file), file)));
 });
 
-// Ported from the tests of GTM Agent Skills 0.5.0, where it is in skills.test.js. Only the way the file is read differs.
-test("the two skills that write their own input file say when a file may be corrected, and never tell the agent to rewrite the user's", () => {
+// Ported from the tests of GTM Agent Skills 0.6.0, where it is in skills.test.js. Only the way the file is read differs.
+test("the four skills that write their own input file say when a file may be corrected, and never tell the agent to rewrite the user's", () => {
   const parts = (name) => h.frontMatter(h.read(`skills/${name}/SKILL.md`));
-  ["gtm-systems-scorecard", "reverse-funnel"].forEach((name) => {
+  ["gtm-systems-scorecard", "reverse-funnel", "sales-capacity", "cac-payback-ltv"].forEach((name) => {
     const { body } = parts(name);
     const never = body.slice(body.indexOf("\n## Never\n"));
     assert.match(never, /Never edit the input file when it is one the user gave you\. A file you wrote for this skill may be corrected, but only after the user agrees to the change\./, name);
@@ -426,5 +426,5 @@ test("the plugin's own words follow the review fixes: the closed stage rule, the
   const advice = require("../server/lib/scorecard.js").ADVICE;
   assert.equal(advice, require("../skills/gtm-systems-scorecard/scripts/scorecard.js").ADVICE);
   assert.match(advice, /suggestions for a person to weigh/);
-  assert.match(h.read("CHANGELOG.md").split("\n## ")[1], /`firstStepsNote`/);
+  assert.match(h.read("CHANGELOG.md").split("\n## 0.4.0\n")[1].split("\n## ")[0], /`firstStepsNote`/);
 });

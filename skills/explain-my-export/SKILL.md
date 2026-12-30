@@ -50,7 +50,7 @@ Use the headers. A file can fit more than one check.
 
 If a file fits nothing, say so. Do not force a match.
 
-Two checks need no export, so no file will point to them. Mention them once, after the files: `/revops:reverse-funnel` or the `reverse_funnel` tool works back from a revenue target to the count each stage needs, and `/revops:gtm-systems-scorecard` or the `systems_scorecard` tool scores answers to thirty questions about the team's systems.
+Four checks need no export, so no file will point to them. Mention them once, after the files: `/revops:reverse-funnel` or the `reverse_funnel` tool works back from a revenue target to the count each stage needs, `/revops:gtm-systems-scorecard` or the `systems_scorecard` tool scores answers to thirty questions about the team's systems, `/revops:sales-capacity` or the `sales_capacity` tool works out what the team is expected to book against a bookings target and the hires that close the gap, and `/revops:cac-payback-ltv` or the `cac_payback_ltv` tool works out CAC, payback and lifetime value. Each works on numbers the user gives.
 
 ## What to report back
 

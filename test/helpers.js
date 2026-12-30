@@ -25,7 +25,7 @@ function filesUnder(folder) {
   return list.sort();
 }
 
-// The fifteen skills copied from GTM Agent Skills and the three written for the plugin.
+// The seventeen skills copied from GTM Agent Skills and the three written for the plugin.
 const SCRIPTS = {
   "pipeline-hygiene": "pipeline.js",
   "speed-to-lead-audit": "response-times.js",
@@ -40,17 +40,22 @@ const SCRIPTS = {
   "reverse-funnel": "reverse-funnel.js",
   "pipeline-coverage": "coverage.js",
   "gtm-systems-scorecard": "scorecard.js",
+  "sales-capacity": "capacity.js",
+  "cac-payback-ltv": "cac-ltv.js",
 };
 // A script may also carry a file of fixed content that it loads. The scorecard
 // keeps its thirty questions in one. Such a file holds data and loads nothing.
-const DATA = { "gtm-systems-scorecard": ["questions.js"] };
+// The two calculators each keep their math in one, which loads nothing and is
+// the same file, byte for byte, as in the bundled server.
+const MATH = { "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js" };
+const DATA = { "gtm-systems-scorecard": ["questions.js"], "sales-capacity": [MATH["sales-capacity"]], "cac-payback-ltv": [MATH["cac-payback-ltv"]] };
 const filesOf = (name) => ["common.js", "csv.js", SCRIPTS[name]].concat(DATA[name] || []);
 const TEXT_ONLY = ["cold-email-review", "crm-dedupe"];
 const PLUGIN_ONLY = ["crm-health-check", "explain-my-export", "weekly-revops-review"];
 const SKILLS = Object.keys(SCRIPTS).concat(TEXT_ONLY, PLUGIN_ONLY).sort();
-const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard"];
+const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard", "sales_capacity", "cac_payback_ltv"];
 // The tools that work on their arguments alone and read no file.
-const NO_FILE_TOOLS = ["reverse_funnel", "systems_scorecard"];
+const NO_FILE_TOOLS = ["reverse_funnel", "systems_scorecard", "sales_capacity", "cac_payback_ltv"];
 
 // The front matter of a Markdown file as [key, value] pairs, and the body after it.
 function frontMatter(text) {
@@ -78,4 +83,4 @@ function runScript(skill, argv) {
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 
-module.exports = { root, read, readJson, exists, filesUnder, frontMatter, codeBlocks, runScript, SCRIPTS, DATA, filesOf, TEXT_ONLY, PLUGIN_ONLY, SKILLS, TOOLS, NO_FILE_TOOLS };
+module.exports = { root, read, readJson, exists, filesUnder, frontMatter, codeBlocks, runScript, SCRIPTS, DATA, MATH, filesOf, TEXT_ONLY, PLUGIN_ONLY, SKILLS, TOOLS, NO_FILE_TOOLS };

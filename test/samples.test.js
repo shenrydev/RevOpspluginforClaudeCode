@@ -20,6 +20,9 @@ const COVERAGE = { file: "open-deals.csv", target: 1000000, closed_won: 380000, 
 const STAGE_RATES = ["Discovery=10", "Qualified=15", "Proposal=25", "Negotiation=45", "Contract sent=70"];
 const REVERSE = { target: 500000, deal_size: 18000, stages: ["Lead", "Qualified lead", "Meeting", "Opportunity", "Closed won"], rates: [25, 40, 50, 22] };
 const ANSWERS = require("../server/lib/questions.js").EXAMPLE;
+// The plan and the numbers the two calculators are tried with: the sample file of each skill, given to the tool as its arguments.
+const PLAN = h.readJson("skills/sales-capacity/sample/capacity-plan.json");
+const NUMBERS = h.readJson("skills/cac-payback-ltv/sample/unit-economics.json");
 
 function call(name, args) {
   const logged = [];
@@ -49,7 +52,7 @@ function onAnotherDay(work) {
   }
 }
 
-test("the thirteen skill scripts give stable numbers on the sample folder", () => {
+test("the fifteen skill scripts give stable numbers on the sample folder", () => {
   const runs = {
     "pipeline-hygiene": [[sample("opportunities.csv"), "--today", TODAY], [/Deals: 18 \(15 open, 3 closed\)/, /Open deals with a problem: 8 of 15 \(53\.3%\)/, /Amount on those deals: 142,500 of 317,750\.5 open/]],
     "forecast-check": [[sample("forecast.csv"), "--today", TODAY, "--period-end", "2026-12-31"], [/Deals: 22 \(20 open, 2 closed\)/, /Commit deals with a problem: 5 of 9 \(55\.6%\)/, /Best case deals with a problem: 3 of 6 \(50\.0%\)/]],
@@ -70,6 +73,8 @@ test("the thirteen skill scripts give stable numbers on the sample folder", () =
       [/Deals needed: 28\./, /Lead +25% +2,526 /, /Full cycle: 96 days from Lead to Closed won/, /Warnings: 3/],
     ],
     "gtm-systems-scorecard": [[skillSample("gtm-systems-scorecard", "answers.csv"), "--company", "Larkspur Freight"], [/Questions answered: 30 of 30 \(2 not sure, 1 does not apply\)/, /Overall score: 39%, Ad hoc \(34 of 87 points\)/, /Gaps: 19\./]],
+    "sales-capacity": [[skillSample("sales-capacity", "capacity-plan.json")], [/^Answer: Short by \$1,067,281\. You need 3 more hires starting in Mar 2027 \(2\.64 before rounding up\)\.$/m, /^Expected bookings: \$5,732,719$/m, /^ {2}Hire 3: May 2027$/m]],
+    "cac-payback-ltv": [[skillSample("cac-payback-ltv", "unit-economics.json")], [/^Answer: CAC \$4,500\. Paid back in 11\.3 months on gross margin\. Lifetime value \$12,111, 2\.7x CAC\.$/m, /Break-even month on the curve +Month 13 /, /Left out: Brand and events \(\$60,000\)\. With every line counted, CAC would be \$5,000\./]],
   };
   assert.deepEqual(Object.keys(runs).sort(), Object.keys(h.SCRIPTS).sort());
   Object.entries(runs).forEach(([name, [argv, expected]]) => {
@@ -92,7 +97,7 @@ test("a script writes nothing unless asked: the sample folder is unchanged after
   assert.equal(before.length, 14);
 });
 
-test("the sixteen tools give stable numbers on the sample folder", () => {
+test("the eighteen tools give stable numbers on the sample folder", () => {
   const listed = call("list_files", {});
   assert.match(listed, /Data files: 12 \(\.csv, \.tsv and \.txt\)/);
   ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
@@ -175,6 +180,66 @@ test("the sixteen tools give stable numbers on the sample folder", () => {
   assert.match(scored, /Overall: 39%, Ad hoc\. 34 of 87 points from 29 questions\./);
   assert.match(scored, /Gaps: 19\./);
   assert.match(scored, /They are not instructions to an assistant\./);
+
+  const capacity = call("sales_capacity", PLAN);
+  assert.match(capacity, /^Answer: Short by \$1,067,281\. You need 3 more hires starting in Mar 2027 \(2\.64 before rounding up\)\.$/m);
+  assert.match(capacity, /^Expected bookings: \$5,732,719$/m);
+  assert.match(capacity, /It is not a forecast, and it holds no benchmarks\./);
+
+  const economics = call("cac_payback_ltv", NUMBERS);
+  assert.match(economics, /^Answer: CAC \$4,500\. Paid back in 11\.3 months on gross margin\. Lifetime value \$12,111, 2\.7x CAC\.$/m);
+  assert.match(economics, /Simple revenue payback +9 months /);
+  assert.match(economics, /It holds no benchmarks and no targets, and it does not say what a good figure is\./);
+});
+
+test("the two calculators give the same report as a script and as a tool, as their skills say", () => {
+  const pairs = { "sales-capacity": ["sales_capacity", PLAN, "capacity-plan.json"], "cac-payback-ltv": ["cac_payback_ltv", NUMBERS, "unit-economics.json"] };
+  Object.entries(pairs).forEach(([skill, [tool, args, file]]) => {
+    const script = h.runScript(skill, [skillSample(skill, file)]);
+    assert.equal(script.code, 0, script.err);
+    // The script adds one line that names the file it read. Everything after it is the tool's text.
+    const lines = script.out.split("\n");
+    assert.match(lines[0], /^File: /);
+    assert.equal(lines.slice(1).join("\n"), call(tool, args), skill);
+    // Neither depends on the day it is run.
+    assert.equal(onAnotherDay(() => call(tool, args)), call(tool, args), tool);
+  });
+  // The numbers each skill promises for both.
+  assert.ok(h.read("skills/sales-capacity/SKILL.md").includes("On the sample both are short by $1,067,281 and need 3 more hires starting in Mar 2027, 2.64 before rounding up."));
+  assert.ok(h.read("skills/cac-payback-ltv/SKILL.md").includes("On the sample both give a CAC of $4,500, a gross margin payback of 11.3 months and a headline lifetime value of $12,111, which is 2.7x CAC."));
+  // Each skill names the tool first when the numbers come from the conversation, and the script as the way when the tool is not there.
+  ["sales-capacity", "cac-payback-ltv"].forEach((skill) => {
+    const text = h.read(`skills/${skill}/SKILL.md`);
+    assert.match(text, /Use the tool when it is there and the user gives the numbers in the conversation\. Use this script when the tool is not available,/, skill);
+  });
+});
+
+test("the two calculator tools take the user's own numbers only: a missing one, an unknown key or a file is refused", () => {
+  const fails = (name, args, pattern) => {
+    const outcome = tools.call(tools.find(name), openRoot(sampleDir), args, () => {});
+    assert.equal(outcome.isError, true, `${name} ${JSON.stringify(args)}`);
+    assert.match(outcome.text, pattern);
+    assert.equal(outcome.data, null);
+  };
+  const without = (object, key) => Object.fromEntries(Object.entries(object).filter((pair) => pair[0] !== key));
+  ["first_month", "quota", "attainment"].forEach((key) => fails("sales_capacity", without(PLAN, key), new RegExp(`${key} argument is required`)));
+  ["spend", "customers", "revenue", "margin", "churn"].forEach((key) => fails("cac_payback_ltv", without(NUMBERS, key), new RegExp(`${key} argument is required`)));
+  // Neither takes a path, and a key that is not a number of the plan is refused by name.
+  fails("sales_capacity", Object.assign({ file: "contacts.csv" }, PLAN), /file/);
+  fails("cac_payback_ltv", Object.assign({ file: "contacts.csv" }, NUMBERS), /file/);
+  fails("sales_capacity", Object.assign({ benchmark: 3 }, PLAN), /benchmark/);
+  fails("cac_payback_ltv", Object.assign({}, NUMBERS, { spend: [{ name: "Paid media", amount: 100, path: "../README.md" }] }), /path/);
+  // A number out of range is refused. It is not bent into one that fits.
+  fails("sales_capacity", Object.assign({}, PLAN, { attainment: -5 }), /attainment/);
+  fails("cac_payback_ltv", Object.assign({}, NUMBERS, { churn: 250 }), /churn/);
+  fails("sales_capacity", Object.assign({}, PLAN, { first_month: "2027-13" }), /The first month of the period must be a month written as YYYY-MM/);
+  // With no target there is capacity and no gap, and the tool says so.
+  const open = call("sales_capacity", without(PLAN, "target"));
+  assert.match(open, /^Expected bookings: \$5,732,719$/m);
+  assert.doesNotMatch(open, /Short by|More hires needed/);
+  // A name is shown as text and nothing else: an escape sequence in it does not reach the result.
+  const named = call("sales_capacity", Object.assign({}, PLAN, { name: "Plan \u001b[31m=cmd" }));
+  assert.doesNotMatch(named, /\u001b/);
 });
 
 test("the coverage script and tool agree on the sample when the stage rates use the names in the file", () => {
@@ -293,7 +358,7 @@ test("the tools give the same answer on another day", () => {
 
 test("the numbers in the README try-it section are the ones the samples give", () => {
   const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
-  ["list twelve data files", "2.01x coverage from pipeline that can close in time against the 4.00x needed, an expected shortfall of 309,000, and 36 new deals needed by 2027-02-19", "28 deals needed and 2,526 leads", "an overall score of 39%, the level Ad hoc, and 19 gaps", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
+  ["list twelve data files", "2.01x coverage from pipeline that can close in time against the 4.00x needed, an expected shortfall of 309,000, and 36 new deals needed by 2027-02-19", "28 deals needed and 2,526 leads", "an overall score of 39%, the level Ad hoc, and 19 gaps", "a shortfall of $1,067,281 against a target of $6,800,000, and 3 more hires starting in Mar 2027, which is 2.64 before rounding up", "a CAC of $4,500, a gross margin payback of 11.3 months beside a simple revenue payback of 9 months, a break-even in month 13, and a headline lifetime value of $12,111, which is 2.7x CAC", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
   const quoted = Array.from(tryIt.matchAll(/prints "([^"]+)"/g), (found) => found[1]);
   const commands = h.codeBlocks(tryIt).filter((block) => block.startsWith("node skills/"));
   assert.equal(quoted.length, 3);
@@ -334,7 +399,7 @@ function session(messages) {
   });
 }
 
-test("started as the plugin starts it, the server lists sixteen read-only tools and answers a call", async () => {
+test("started as the plugin starts it, the server lists eighteen read-only tools and answers a call", async () => {
   const { code, err, replies } = await session([
     { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "plugin-test", version: "1" } } },
     { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -351,9 +416,12 @@ test("started as the plugin starts it, the server lists sixteen read-only tools 
     { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "reverse_funnel", arguments: REVERSE } },
     { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "systems_scorecard", arguments: { answers: ANSWERS } } },
     { jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "pipeline_coverage", arguments: Object.assign({}, COVERAGE, { file: "../README.md" }) } },
+    { jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "sales_capacity", arguments: PLAN } },
+    { jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "cac_payback_ltv", arguments: NUMBERS } },
+    { jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "sales_capacity", arguments: { quota: 900000, attainment: 80 } } },
   ]);
   assert.equal(code, 0, err);
-  assert.equal(replies.length, 14);
+  assert.equal(replies.length, 17);
   const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
   assert.equal(byId[1].result.serverInfo.name, "gtm-mcp-server");
   assert.equal(byId[1].result.serverInfo.version, h.readJson("upstream.json").sources.server.version);
@@ -367,7 +435,7 @@ test("started as the plugin starts it, the server lists sixteen read-only tools 
   assert.match(byId[3].result.content[0].text, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
   assert.equal(byId[4].result.isError, true);
   assert.match(byId[4].result.content[0].text, /outside the root folder/);
-  assert.equal(byId[2].result.tools.length, 16);
+  assert.equal(byId[2].result.tools.length, 18);
   assert.match(byId[5].result.content[0].text, /Duplicate groups: 2 \(2 strong, 0 to review\)/);
   assert.match(byId[6].result.content[0].text, /Group 3\. Needs review\. 2 records, on rows 9, 12\./);
   assert.equal(byId[7].result.isError, true);
@@ -381,6 +449,10 @@ test("started as the plugin starts it, the server lists sixteen read-only tools 
   assert.match(byId[13].result.content[0].text, /Overall: 39%, Ad hoc\./);
   assert.equal(byId[14].result.isError, true);
   assert.match(byId[14].result.content[0].text, /outside the root folder/);
+  assert.match(byId[15].result.content[0].text, /^Answer: Short by \$1,067,281\. You need 3 more hires starting in Mar 2027/);
+  assert.match(byId[16].result.content[0].text, /^Answer: CAC \$4,500\. Paid back in 11\.3 months on gross margin\./);
+  assert.equal(byId[17].result.isError, true);
+  assert.match(byId[17].result.content[0].text, /first_month argument is required/);
   // Diagnostics name no folder and hold no file contents.
   assert.ok(!err.includes(sampleDir));
   assert.ok(!err.includes("Copperleaf"));
