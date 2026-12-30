@@ -317,6 +317,54 @@ test("the funnel and sales cycle tools say so when a file does not fit, as the w
   assert.match(h.read("skills/funnel-conversion/SKILL.md"), /The two do not count the same way/);
 });
 
+test("the agent and the documents say where a script and its tool differ, with the numbers the sample really gives", () => {
+  // Funnel conversion: a lost record with no usable furthest stage. Both are run here, and the wording is built from what they print.
+  const script = JSON.parse(h.runScript("funnel-conversion", [sample("deal-history.csv"), "--stages", "Qualification,Discovery,Proposal,Negotiation", "--json"]).out);
+  const first = script.stages[0];
+  assert.deepEqual([first.stage, first.reached, first.movedOn, first.rateToNext], ["Qualification", 48, 40, 83.3]);
+  assert.deepEqual(script.lostRecords, { hasLostAtColumn: true, placedByColumn: 12, noStage: 1, stageNotKnown: 1 });
+  const tool = tools.call(tools.find("funnel_conversion"), openRoot(sampleDir), { file: "deal-history.csv", stages: STAGES }, () => {});
+  const row = tool.data.stages[0];
+  assert.deepEqual([row.stage, row.reached, row.wentOn, row.ratePercent], ["Qualification", 46, 40, 87]);
+  assert.match(tool.text, /^Qualification +46 +40 +87\.0%/m);
+  assert.match(tool.text, /Left out, stage not in the order: Closed Lost \(2\)/);
+  // After the first stage the two agree, rate for rate.
+  assert.deepEqual(script.stages.slice(1, 4).map((stage) => stage.rateToNext), tool.data.stages.slice(1, 4).map((stage) => stage.ratePercent));
+  const funnelLine = `the script reports a first stage rate of ${first.rateToNext.toFixed(1)}% from ${first.reached} records that reached ${first.stage}, and the tool ${row.ratePercent.toFixed(1)}% from ${row.reached} placed records`;
+  assert.equal(funnelLine, "the script reports a first stage rate of 83.3% from 48 records that reached Qualification, and the tool 87.0% from 46 placed records");
+
+  // Lead routing: a lead whose owner is not in the rules, or whose territory no rule covers.
+  const routedScript = JSON.parse(h.runScript("lead-routing-audit", [sample("routed-leads.csv"), "--rules", sample("routing-rules.json"), "--today", TODAY, "--json"]).out);
+  const routedTool = call("audit_lead_routing", { file: "routed-leads.csv", rules: "routing-rules.json" });
+  assert.match(routedTool, /Leads with a problem: 12 of 30 \(40\.0%\)/);
+  assert.match(h.runScript("lead-routing-audit", [sample("routed-leads.csv"), "--rules", sample("routing-rules.json"), "--today", TODAY]).out, /Leads with a problem: 9 of 30 \(30\.0%\)/);
+  assert.equal(typeof routedScript, "object");
+  const routingLine = "the tool reports 12 of 30 leads with a problem and the script 9 of 30";
+
+  // The small sample line is drawn at a different size in each.
+  assert.equal(script.minSample, 10);
+  assert.equal(require("../server/lib/funnel.js").MIN_RECORDS, 30);
+
+  const agent = h.read("agents/revops-analyst.md");
+  // The agent no longer says the two paths are the same, and it carries both differences with the real numbers.
+  assert.doesNotMatch(agent, /do the same checks/);
+  [funnelLine, routingLine].forEach((line) => assert.ok(agent.includes(line), line));
+  assert.match(agent, /The script counts it in the first stage only\. The `funnel_conversion` tool leaves it out/);
+  assert.match(agent, /under 10 records, a line that `--min-sample` moves\. The tool marks a rate that starts from under 30, a line that `min_records` moves/);
+  // It repeats the columns line and names the path behind every number.
+  assert.match(agent, /Always repeat the "Columns used" line/);
+  assert.match(agent, /say which path produced each number: the tool or the script/);
+  assert.match(agent, /Never mix numbers from the two paths/);
+  // The README and the funnel skill carry the same funnel numbers and name each rule.
+  [readme, h.read("skills/funnel-conversion/SKILL.md")].forEach((text) => {
+    assert.ok(text.includes(funnelLine));
+    assert.match(text, /lost record with no usable furthest stage/);
+  });
+  assert.match(readme, /A script and its tool do not always give the same number/);
+  // Both results print the line the agent is told to repeat.
+  [tool.text, h.runScript("funnel-conversion", [sample("deal-history.csv"), "--stages", "Qualification,Discovery,Proposal,Negotiation"]).out, routedTool].forEach((text) => assert.match(text, /^Columns used: /m));
+});
+
 test("an ignored value links nothing, and the explain tool says why a record was grouped, as the documents say", () => {
   // The one group to review on the sample shares only a phone number.
   const before = call("find_duplicates", { file: "crm-accounts.csv" });

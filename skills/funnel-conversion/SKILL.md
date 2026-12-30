@@ -35,7 +35,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/funnel.js" "/path/to/opportunities.csv" --stag
 
 The plugin's MCP server also has a read-only tool, `funnel_conversion`, that works on files in the exports folder. Use this script when the file is somewhere else, or when the user wants a saved file with `--out`.
 
-The two do not count the same way. The tool takes the stage that means won as the last item of its `stages` list, and leaves out a lost record when no column says how far it got. The script adds won itself, and counts such a lost record in the first stage only. On the plugin's `deal-history.csv` sample the tool places 46 of 48 records and the script places all 48. Say which one you used.
+The two do not count the same way. The tool takes the stage that means won as the last item of its `stages` list, and the script adds won itself. They also differ on a lost record with no usable furthest stage: one whose lost at cell is empty, or holds a value that is not in `--stages`. The tool leaves it out and lists it. The script counts it in the first stage only. On the plugin's `deal-history.csv` sample the tool places 46 of 48 records and the script places all 48, so the script reports a first stage rate of 83.3% from 48 records that reached Qualification, and the tool 87.0% from 46 placed records. The later rates are the same in both. The tool marks a rate that starts from under 30 records, and the script a stage with under 10. Say which one you used, repeat its "Columns used" line, and do not mix their numbers.
 
 Useful options:
 
