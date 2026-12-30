@@ -242,7 +242,7 @@ Do not edit a file under `server/`, or a `scripts` or `sample` folder under `ski
 
 ## More free GTM tools
 
-This is one of a series of open source tools. Each one is free, has no signup, and keeps your data on your machine.
+This is one of a series of open source tools. Each one is free, has no signup, and keeps your data on your machine. Three of them can optionally send text you pick to a model provider, with your own key, and only when you turn that on.
 
 | Tool | What it does | Code |
 |---|---|---|
