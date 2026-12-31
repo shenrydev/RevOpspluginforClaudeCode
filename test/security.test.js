@@ -145,6 +145,16 @@ test("the doctor loads two Node modules and six files of the bundled server, onl
   const calls = Array.from(code.matchAll(/\bfs\s*\.\s*([A-Za-z_$][\w$]*)/g), (found) => found[1]);
   assert.deepEqual(calls, ["readdirSync", "readdirSync", "readFileSync", "readFileSync"]);
   assert.doesNotMatch(code, /\bfs\s*\[|fs\.promises|node:fs\/promises/);
+  // Every place the name fs appears is one of those four read calls, or the one line that loads the module.
+  // So the module is never handed to another name, passed along or indexed by a built-up word.
+  const FS_LINE = 'const fs = require("node:fs");';
+  assert.equal(code.split(FS_LINE).length, 2, "the file system module is loaded once, into the name fs");
+  const uses = code.replace(FS_LINE, "").match(/(?<![\w$])fs(?![\w$])/g) || [];
+  const reads = code.match(/(?<![\w$.])fs\.(readdirSync|readFileSync)\(/g) || [];
+  assert.equal(reads.length, 4);
+  assert.equal(uses.length, reads.length, "the name fs is used for something other than fs.readdirSync( or fs.readFileSync(");
+  // Nothing reaches a module, or runs text as code, by another road.
+  [/\bprocess\s*\.\s*binding\b/, /\bprocess\s*\[/, /child_process/, /\beval\b/, /\bFunction\s*\(/, /\bimport\s*\(/, /\bglobalThis\b/, /\bglobal\b/, /\bReflect\b/, /\bconstructor\b/, /\bmodule\s*\.\s*(?!exports\b)/, /\brequire\s*\.\s*(?!main\b)/, /\bmainModule\b/, /\bnode:(?!fs"|path")/].forEach((pattern) => assert.doesNotMatch(code, pattern, `the doctor matches ${pattern}`));
   [/\b(write|append)File(Sync)?\b/, /\bcreateWriteStream\b/, /\b(mkdir|mkdtemp|rmdir|rm|unlink|rename|copyFile|cp|truncate|chmod|chown|utimes|symlink|link|open)(Sync)?\s*\(/, /flag\s*:\s*["'](w|a|r\+)/].forEach((pattern) => assert.doesNotMatch(code, pattern, `the doctor matches ${pattern}`));
   // What it prints goes to the two standard streams and nowhere else, and it reads no input stream.
   assert.deepEqual(Array.from(new Set(code.match(/\bprocess\s*\.\s*[A-Za-z_$][\w$]*/g))).sort(), ["process.argv", "process.exit", "process.exitCode", "process.stderr", "process.stdout", "process.versions"]);

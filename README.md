@@ -52,9 +52,9 @@ Run `/revops:doctor`. It reports pass or fail, in plain words, for six things:
 1. Node is version 20 or newer.
 2. The exports folder exists, is a folder and can be read.
 3. The exports folder holds at least one data file (.csv, .tsv or .txt).
-4. Every rules or rubric file (.json) in the exports folder is valid JSON of at most 64 KB.
-5. The plugin's own settings files are valid JSON and name the bundled server.
-6. The bundled MCP server starts on that folder and lists its tools, every one marked read-only.
+4. The rules and rubric files (.json) in the exports folder are valid JSON of at most 64 KB. At most 200 are checked, and the line says so when there are more.
+5. The plugin's own settings files are valid JSON, `.mcp.json` starts Node on the bundled server with the exports folder and nothing else, and the server's start file, read as text, loads the server's code and calls it.
+6. The bundled MCP server's code runs on that folder inside the doctor's process and lists its tools, every one marked read-only.
 
 It only reads. It writes no file, changes no setting, uses no network and starts no other program. The same check runs from a shell, in the repository folder:
 
@@ -62,11 +62,15 @@ It only reads. It writes no file, changes no setting, uses no network and starts
 node skills/doctor/scripts/doctor.js sample
 ```
 
-On the sample folder it prints "Answer: All 6 checks passed.", then one line for each check, such as "PASS  3. Data files: 16 data files found" and "PASS  6. Bundled MCP server: gtm-mcp-server 0.7.0 started on the exports folder and listed 22 tools, every one marked read-only." On a folder that does not exist it prints "Answer: 4 of 6 checks failed: Exports folder, Data files, Rules and rubric files, Bundled MCP server.", with a "To fix" line under each failed check.
+On the sample folder it prints "Answer: All 6 checks passed.", then one line for each check, such as "PASS  3. Data files: 16 data files found" and "PASS  6. Bundled MCP server: The code of gtm-mcp-server 0.7.0 ran inside this process on the exports folder and listed 22 tools, every one marked read-only. The server was not started as a separate program." On a folder that does not exist it prints "Answer: 4 of 6 checks failed: Exports folder, Data files, Rules and rubric files, Bundled MCP server.", with a "To fix" line under each failed check.
 
 The exit code is 0 when every check passed, 1 when at least one failed, and 2 when it could not run. `--json` prints the same result as one JSON object.
 
-Check 6 runs the bundled server's own code inside the doctor's process, over the same line transport the server uses. It shows that the server can start on your folder. It does not show that Claude Code started it in your session. The skill tries one tool call for that and says what happened.
+Check 6 runs the bundled server's own code inside the doctor's process, over the same line transport the server uses. Check 5 reads the server's start file as text and fails when it is empty or does not load and call that code. Neither launches the server as a separate program. Together they show that the server's code works on your folder and that the start file hands over to it. They cannot show an error that only happens when the start file itself runs. It does not show that Claude Code started it in your session. The skill tries one tool call for that and says what happened.
+
+Check 5 also fails when `.mcp.json` is not exactly the entry the plugin ships: one server named `gtm`, the command `node`, the three arguments, and no `env` or other setting. The line names what differs.
+
+The search for files does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders. When check 3 or check 4 reached a limit, its line says so, and what it did not look at is not called valid. If a file of the bundled server is broken or missing, check 6 fails in plain words, checks 3 and 4 are reported as not checked, and the Node check is still reported.
 
 ## Skills
 
@@ -261,7 +265,7 @@ What the plugin cannot promise: a skill is guidance to an agent, not a lock. The
 - No cleaned files and no merging. See the note on `crm-dedupe` above.
 - The checks look at record keeping. They do not forecast revenue or say whether a deal will close. A conversion rate or a cycle length describes the records in the file.
 - Default limits, such as 30 days without activity or a 5 minute response target, are settings and not standards.
-- The doctor checks the setup, not the data. Its server check runs the bundled server's code inside its own process and starts no second program, so it cannot show whether Claude Code started the server in your session. A `.json` file in the exports folder that is over 64 KB or is not valid JSON fails the check, whatever the file is for.
+- The doctor checks the setup, not the data. Its server check runs the bundled server's code inside its own process and reads the server's start file as text. It starts no second program, so it cannot show whether Claude Code started the server in your session, or an error that only happens when the start file runs. A `.json` file in the exports folder that is over 64 KB or is not valid JSON fails the check, whatever the file is for. It checks at most 200 `.json` files and does not look in folders more than 7 levels down, and says so when it stopped at either limit.
 - The copies of the server and the scripts are fixed at the versions named above. They change only with a new version of this plugin.
 
 ## Development

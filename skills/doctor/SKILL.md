@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: Checks that the RevOps plugin can run on this machine and reports pass or fail, in plain words, for six things. Node is version 20 or newer, the exports folder exists and can be read, it holds at least one data file, every rules or rubric file in it is valid JSON, the plugin's own settings files are valid, and the bundled MCP server starts and lists its tools. Use when the user asks whether the plugin is set up right, why a tool or a skill does not work, why the MCP server did not start, or says "doctor", "check my setup" or "health check of the plugin". Runs one local script that only reads. It writes nothing, changes no setting, starts no other program and sends nothing anywhere.
+description: Checks that the RevOps plugin can run on this machine and reports pass or fail, in plain words, for six things. Node is version 20 or newer, the exports folder exists and can be read, it holds at least one data file, the rules and rubric files in it are valid JSON, the plugin's own settings files are valid and start only the bundled server, and the bundled MCP server's code runs and lists its tools. Use when the user asks whether the plugin is set up right, why a tool or a skill does not work, why the MCP server did not start, or says "doctor", "check my setup" or "health check of the plugin". Runs one local script that only reads. It writes nothing, changes no setting, starts no other program and sends nothing anywhere.
 ---
 
 # Doctor
@@ -44,10 +44,10 @@ If `node` itself is not found, the script cannot run. Say that Node 20 or newer 
 
 1. **Node version.** The Node that ran the script is version 20 or newer.
 2. **Exports folder.** The folder exists, is a folder and can be read. It is opened through the same guard the MCP server uses, so a folder the server would refuse fails here too.
-3. **Data files.** The folder holds at least one file that ends in .csv, .tsv or .txt.
-4. **Rules and rubric files.** Every `.json` file in the folder is valid JSON of at most 64 KB. The line says which ones read as a scoring rubric and which as routing rules. With no `.json` file there is nothing to check, and the check passes.
-5. **Plugin settings files.** The plugin's manifest, its `.mcp.json` and the server's package file are valid JSON, and `.mcp.json` starts Node on the bundled server.
-6. **Bundled MCP server.** The server's own code is started on the exports folder inside the script's process, is sent the opening messages of an MCP client, and must list its tools, every one marked read-only. No second program is started.
+3. **Data files.** The folder holds at least one file that ends in .csv, .tsv or .txt. The search does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders. The line says so when it reached a limit.
+4. **Rules and rubric files.** The `.json` files in the folder are valid JSON of at most 64 KB. At most 200 are checked, under the same limits as check 3. When a limit was reached the line says what was not checked, and the check can still pass: report that part as not checked, never as valid. The line says which files read as a scoring rubric and which as routing rules. A file that cannot be used is named. With no `.json` file there is nothing to check, and the check passes.
+5. **Plugin settings files.** The plugin's manifest, its `.mcp.json` and the server's package file are valid JSON. `.mcp.json` must be exactly the entry the plugin ships: one server named `gtm`, the command `node`, the three arguments, and no `env` or other setting. Anything else fails, and the line names what differs. The server's start file is read as text, never run, and fails when it is empty or does not load and call the server's code.
+6. **Bundled MCP server.** The server's own code is run on the exports folder inside the script's process, is sent the opening messages of an MCP client, and must list its tools, every one marked read-only. The server is not launched as a separate program. If a file of the server is broken or missing, this check fails in plain words and checks 3 and 4 are reported as not checked.
 
 The exit code is 0 when every check passed, 1 when at least one failed, and 2 when the script could not run.
 
@@ -56,7 +56,8 @@ The exit code is 0 when every check passed, 1 when at least one failed, and 2 wh
 - "Answer" is the one line to lead with: all checks passed, or how many failed and which.
 - Each check is one line that starts with PASS or FAIL. A failed check has a "To fix" line under it.
 - When the exports folder fails, checks 3, 4 and 6 fail with it, because each needs the folder. Fix the folder first and run it again.
-- Check 6 shows that the bundled server can start here. It does not show that Claude Code started it in this session. If the `gtm` tools are available to you, call `list_files` once and say whether it answered. If they are not, say so, and say that the server starts only after the exports folder is set.
+- When check 5 fails, check 6 is not run. Do not edit `.mcp.json` or any file of the plugin to make it pass. The fix is to install the plugin again.
+- Check 6 shows that the bundled server's code runs on this folder, and check 5 that the start file loads and calls that code. Neither launches the server as a separate program. It does not show that Claude Code started it in this session. If the `gtm` tools are available to you, call `list_files` once and say whether it answered. If they are not, say so, and say that the server starts only after the exports folder is set.
 
 ## What to report back
 

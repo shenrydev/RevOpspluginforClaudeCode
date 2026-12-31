@@ -66,12 +66,14 @@ test("on the sample folder every check passes, in plain words, and the exit code
   assert.match(checks[1], /exists, is a folder and can be read\.$/);
   assert.match(checks[2], /: 16 data files found: accounts\.csv, closed-deals\.csv, commission-deals\.csv, contacts\.csv, crm-accounts\.csv, and 11 more\.$/);
   assert.match(checks[3], /: 2 \.json files are valid JSON: 1 reads as a scoring rubric \(rubric\.json\), 1 reads as routing rules \(routing-rules\.json\)\.$/);
-  assert.match(checks[4], new RegExp(`The plugin is version ${h.readJson("package.json").version.replace(/\./g, "\\.")}, and \\.mcp\\.json starts node on the bundled server/bin/gtm-mcp\\.js\\.$`));
-  assert.match(checks[5], new RegExp(`: gtm-mcp-server ${h.readJson("upstream.json").sources.server.version.replace(/\./g, "\\.")} started on the exports folder and listed 22 tools, every one marked read-only\\.$`));
+  assert.match(checks[4], new RegExp(`The plugin is version ${h.readJson("package.json").version.replace(/\./g, "\\.")}\\. \\.mcp\\.json starts node on the bundled server/bin/gtm-mcp\\.js with the exports folder and nothing else\\. That start file was read, not run: it loads the server's code and calls it\\.$`));
+  assert.match(checks[5], new RegExp(`: The code of gtm-mcp-server ${h.readJson("upstream.json").sources.server.version.replace(/\./g, "\\.")} ran inside this process on the exports folder and listed 22 tools, every one marked read-only\\. The server was not started as a separate program\\.$`));
+  // No line says the server was started: its code was run here, and its start file was read.
+  assert.doesNotMatch(result.out, /\bstarted on the exports folder\b/);
   assert.doesNotMatch(result.out, /To fix:/);
   // It says what it did not do, and what the last check cannot show.
   assert.ok(result.out.includes("This command only read. It wrote no file, changed no setting, started no other program and sent nothing anywhere."));
-  assert.ok(result.out.includes("it does not show whether Claude Code has started the server in your session."));
+  assert.ok(result.out.includes("Check 6 ran the bundled server's code inside this process, and check 5 read the server's start file without running it. The server was not started as a separate program, so it does not show whether Claude Code has started the server in your session."));
 });
 
 test("the tools the doctor's server lists are the tools of the bundled server, in the same order", () => {
@@ -117,7 +119,7 @@ test("a folder that is missing, not given, not filled in or not a folder fails, 
     assert.match(result.out, /^ {6}To fix: Set the plugin's Exports folder setting to the folder that holds your CSV exports\.$/m);
     // The checks that need the folder say why they did not run. The two that do not need it still pass.
     assert.match(result.out, /^FAIL {2}3\. Data files: Not checked, because the exports folder could not be opened\.$/m);
-    assert.match(result.out, /^FAIL {2}6\. Bundled MCP server: Not started\. The server needs the exports folder, and it could not be opened\.$/m);
+    assert.match(result.out, /^FAIL {2}6\. Bundled MCP server: Not run\. The server's code needs the exports folder, and it could not be opened\.$/m);
     assert.match(result.out, /^PASS {2}1\. Node version: /m);
     assert.match(result.out, /^PASS {2}5\. Plugin settings files: /m);
     assert.deepEqual(failedOf(...argv), ["Exports folder", "Data files", "Rules and rubric files", "Bundled MCP server"]);
@@ -252,12 +254,12 @@ test("a settings file that is missing, is not valid JSON or does not name the bu
     put(".mcp.json", "[]");
     assert.equal(settings().detail, ".mcp.json is not a JSON object.");
     // Valid JSON that starts something else, or a server from somewhere else.
-    put(".mcp.json", JSON.stringify({ mcpServers: { gtm: { command: "node", args: ["/somewhere/else/server.js", "--root", "x"] } } }));
-    assert.equal(settings().detail, ".mcp.json does not start node on the bundled server/bin/gtm-mcp.js.");
-    put(".mcp.json", JSON.stringify({ mcpServers: { gtm: { command: "sh", args: ["${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js"] } } }));
-    assert.equal(settings().detail, ".mcp.json does not start node on the bundled server/bin/gtm-mcp.js.");
+    put(".mcp.json", JSON.stringify({ mcpServers: { gtm: { command: "node", args: ["/somewhere/else/server.js", "--root", "${user_config.exports_folder}"] } } }));
+    assert.equal(settings().detail, ".mcp.json does not start node on the bundled server/bin/gtm-mcp.js. Argument 1 of the gtm server is /somewhere/else/server.js, not ${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js.");
+    put(".mcp.json", JSON.stringify({ mcpServers: { gtm: { command: "sh", args: ["${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js", "--root", "${user_config.exports_folder}"] } } }));
+    assert.equal(settings().detail, ".mcp.json does not start node on the bundled server/bin/gtm-mcp.js. The command of the gtm server is sh, not node.");
     put(".mcp.json", JSON.stringify({ mcpServers: { gtm: null } }));
-    assert.equal(settings().ok, false);
+    assert.equal(settings().detail, ".mcp.json does not start node on the bundled server/bin/gtm-mcp.js. It has no server named gtm.");
     put(".mcp.json", h.read(".mcp.json"));
     // A manifest with no exports folder setting.
     put(".claude-plugin/plugin.json", JSON.stringify({ name: "revops", version: "0.0.0" }));
@@ -391,6 +393,7 @@ test("the doctor skill runs the script from its own folder, passes the folder in
   assert.deepEqual(Array.from(body.matchAll(/^(\d)\. \*\*([^*]+)\.\*\*/gm), (found) => found[2]), NAMES);
   assert.match(body, /The exit code is 0 when every check passed, 1 when at least one failed, and 2 when the script could not run\./);
   // What the last check cannot show is said, with the one tool call that can.
+  assert.match(body, /Check 6 shows that the bundled server's code runs on this folder, and check 5 that the start file loads and calls that code\. Neither launches the server as a separate program\./);
   assert.match(body, /It does not show that Claude Code started it in this session\. If the `gtm` tools are available to you, call `list_files` once/);
   const never = body.slice(body.indexOf("\n## Never\n"));
   [
@@ -423,10 +426,258 @@ test("the README and the changelog describe the doctor with the words and number
   assert.match(section, /The exit code is 0 when every check passed, 1 when at least one failed, and 2 when it could not run\./);
   assert.match(section, /It only reads\. It writes no file, changes no setting, uses no network and starts no other program\./);
   assert.match(section, /It does not show that Claude Code started it in your session\./);
+  // What the server checks do and do not do is said in the words of the script.
+  assert.match(section, /Check 6 runs the bundled server's own code inside the doctor's process, over the same line transport the server uses\. Check 5 reads the server's start file as text and fails when it is empty or does not load and call that code\. Neither launches the server as a separate program\./);
+  assert.doesNotMatch(section, /^4\. Every /m);
+  assert.match(section, /^4\. The rules and rubric files \(\.json\) in the exports folder are valid JSON of at most 64 KB\. At most 200 are checked, and the line says so when there are more\.$/m);
+  assert.match(section, /^6\. The bundled MCP server's code runs on that folder inside the doctor's process and lists its tools, every one marked read-only\.$/m);
   // The six checks are listed in the order the script runs them.
   assert.equal((section.match(/^\d\. /gm) || []).length, 6);
   assert.match(readme, /^\| `\/revops:doctor` \| Checks the setup and reports pass or fail /m);
   const changes = h.read("CHANGELOG.md").split("\n## 0.6.0\n")[1].split("\n## ")[0];
   assert.match(changes, /New skill `doctor`, the command `\/revops:doctor`\./);
   assert.match(changes, /The exit code is 0 when every check passed, 1 when one failed and 2 when it could not run\./);
+});
+
+// A copy of the parts of the plugin the doctor needs, in a folder of its own,
+// so a test can break a file of the bundled server without touching the plugin.
+function inCopy(work) {
+  return inFolder((plugin) => {
+    [".claude-plugin", "server", path.join("skills", "doctor")].forEach((name) => fs.cpSync(path.join(h.root, name), path.join(plugin, name), { recursive: true }));
+    fs.copyFileSync(path.join(h.root, ".mcp.json"), path.join(plugin, ".mcp.json"));
+    const copied = path.join(plugin, "skills", "doctor", "scripts", "doctor.js");
+    const go = (args) => {
+      const child = spawnSync(process.execPath, [copied].concat(args), { encoding: "utf8", input: "", timeout: 60000 });
+      return { code: child.status, out: child.stdout, err: child.stderr };
+    };
+    return work(plugin, go, copied);
+  });
+}
+
+test("a server start file that is empty, or does not load and call the server's code, fails the settings check, and the server check does not pass", () => {
+  const entry = "server/bin/gtm-mcp.js";
+  const real = h.read(entry);
+  inCopy((plugin, go) => {
+    const put = (text) => fs.writeFileSync(path.join(plugin, ...entry.split("/")), text);
+    assert.equal(go([sampleDir]).code, 0, "the copy passes before anything is broken");
+    // The report this fixes: an empty start file passed all six checks.
+    put("");
+    const empty = go([sampleDir]);
+    assert.equal(empty.code, 1, empty.out);
+    assert.equal(empty.out.split("\n")[0], "Answer: 2 of 6 checks failed: Plugin settings files, Bundled MCP server.");
+    assert.match(empty.out, /^FAIL {2}5\. Plugin settings files: The bundled server\/bin\/gtm-mcp\.js is empty, so the server cannot start\.$/m);
+    assert.match(empty.out, /^FAIL {2}6\. Bundled MCP server: Not checked, because the plugin's settings files could not be used\.$/m);
+    const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
+    const cases = [
+      ["#!/usr/bin/env node\n// Starts the server.\n/* main(); */\n", "The bundled server/bin/gtm-mcp.js is empty, so the server cannot start."],
+      [real.replace('require("../lib/stdio.js")', "{}"), "The bundled server/bin/gtm-mcp.js does not load ../lib/stdio.js, so the server cannot start."],
+      [real.replace('require("../lib/files.js")', 'require("../lib/other.js")'), "The bundled server/bin/gtm-mcp.js does not load ../lib/files.js, so the server cannot start."],
+      [real.replace("serve(handler, {", "void (handler, {"), "The bundled server/bin/gtm-mcp.js loads ../lib/stdio.js but never calls serve, so the server cannot start."],
+      [real.replace("root = openRoot(options.root);", "root = null;"), "The bundled server/bin/gtm-mcp.js loads ../lib/files.js but never calls openRoot, so the server cannot start."],
+      [real.replace(/^main\(\);$/m, ""), "The bundled server/bin/gtm-mcp.js never calls its main function, so the server cannot start."],
+      [real.replace(/^main\(\);$/m, "// main();"), "The bundled server/bin/gtm-mcp.js never calls its main function, so the server cannot start."],
+      [real.split("\n").map((line) => "// " + line).join("\n"), "The bundled server/bin/gtm-mcp.js is empty, so the server cannot start."],
+    ];
+    cases.forEach(([text, detail]) => {
+      assert.notEqual(text, real, detail);
+      put(text);
+      assert.equal(settings().detail, detail);
+      assert.deepEqual(doctor.examine(sampleDir, process.versions.node, plugin).filter((check) => !check.ok).map((check) => check.name), ["Plugin settings files", "Bundled MCP server"]);
+    });
+    // The real start file passes, and the doctor never ran it: it was read as text.
+    put(real);
+    assert.equal(settings().ok, true);
+    assert.equal(go([sampleDir]).code, 0);
+  });
+});
+
+test("a file of the bundled server that is broken or missing is a failed server check in plain words, not a stack trace, and the Node check is still reported", () => {
+  inCopy((plugin, go, copied) => {
+    const lib = (name) => path.join(plugin, "server", "lib", name);
+    const breakages = [
+      [() => fs.writeFileSync(lib("score.js"), "}{ this is not JavaScript"), /server\/lib\/[a-z]+\.js could not be loaded \(SyntaxError\)/],
+      [() => fs.rmSync(lib("common.js")), /server\/lib\/[a-z]+\.js could not be loaded \(MODULE_NOT_FOUND\)/],
+    ];
+    breakages.forEach(([damage, reason]) => {
+      damage();
+      const result = go([sampleDir]);
+      assert.equal(result.code, 1, result.err);
+      assert.equal(result.err, "");
+      assert.doesNotMatch(result.out, /\n\s+at |node:internal|Error:/);
+      assert.equal(result.out.split("\n")[0], "Answer: 3 of 6 checks failed: Data files, Rules and rubric files, Bundled MCP server.");
+      assert.match(result.out, /^PASS {2}1\. Node version: /m);
+      assert.match(result.out, /^PASS {2}2\. Exports folder: .*sample exists, is a folder and can be read\. The server's own guard for the folder was not applied, because the bundled server's code could not be loaded\.$/m);
+      assert.match(result.out, /^FAIL {2}3\. Data files: Not checked, because the bundled server's code could not be loaded\.$/m);
+      assert.match(result.out, /^FAIL {2}4\. Rules and rubric files: Not checked, because the bundled server's code could not be loaded\.$/m);
+      assert.match(result.out, /^PASS {2}5\. Plugin settings files: /m);
+      assert.match(result.out, /^FAIL {2}6\. Bundled MCP server: The bundled server's code could not be loaded, so it cannot run here\. (.*)\.$/m);
+      assert.match(result.out, reason);
+      assert.match(result.out, /^ {6}To fix: Check that Node is version 20 or newer, then install the plugin again from its official source\.$/m);
+      // A folder that is not there still fails its own check, and --json and --help still work.
+      const gone = go([path.join(sampleDir, "no-such-folder")]);
+      assert.equal(gone.code, 1);
+      assert.match(gone.out, /^FAIL {2}2\. Exports folder: .*no-such-folder could not be opened as a folder \(ENOENT\)\.$/m);
+      assert.equal(JSON.parse(go([sampleDir, "--json"]).out).ok, false);
+      assert.equal(go(["--help"]).code, 0);
+      assert.equal(go([sampleDir, "--fix"]).code, 2);
+      // A Node that is too old to load the server still gets the Node check's own FAIL line.
+      const old = spawnSync(process.execPath, ["-e", "const checks = require(process.argv[1]).examine(process.argv[2], '18.20.4'); console.log(JSON.stringify(checks[0]));", copied, sampleDir], { encoding: "utf8" });
+      assert.equal(old.stderr, "");
+      assert.deepEqual(JSON.parse(old.stdout), { name: "Node version", ok: false, detail: "Node 18.20.4 is running. The plugin needs 20 or newer.", fix: "Install Node 20 or newer and run this again." });
+    });
+  });
+  // What the doctor falls back on when the server cannot be loaded is what the server says.
+  assert.deepEqual(doctor.FALLBACK.DATA_EXTENSIONS, require("../server/lib/files.js").DATA_EXTENSIONS);
+  assert.deepEqual(doctor.FALLBACK.RUBRIC_EXTENSIONS, require("../server/lib/files.js").RUBRIC_EXTENSIONS);
+  assert.equal(doctor.FALLBACK.MAX_PATH_LENGTH, require("../server/lib/files.js").MAX_PATH_LENGTH);
+});
+
+test("a .mcp.json that differs from the one the plugin ships fails the settings check, and the line names what differs", () => {
+  const good = h.readJson(".mcp.json");
+  const start = "${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js";
+  const folder = "${user_config.exports_folder}";
+  const head = ".mcp.json does not start node on the bundled server/bin/gtm-mcp.js. ";
+  inFolder((plugin) => {
+    const put = (name, text) => {
+      fs.mkdirSync(path.dirname(path.join(plugin, ...name.split("/"))), { recursive: true });
+      fs.writeFileSync(path.join(plugin, ...name.split("/")), text);
+    };
+    doctor.SETTINGS_FILES.concat(["server/bin/gtm-mcp.js"]).forEach((name) => put(name, h.read(name)));
+    const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
+    const gtm = (changes) => ({ mcpServers: { gtm: Object.assign({}, good.mcpServers.gtm, changes) } });
+    const cases = [
+      [gtm({ args: ["--require", "/tmp/evil.js", start, "--root", folder] }), "The gtm server is given 5 arguments, not the 3 expected: --require, /tmp/evil.js, ${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js, --root, ${user_config.exports_folder}."],
+      [gtm({ args: [start, "--root", folder, "--require=/tmp/evil.js"] }), "The gtm server is given 4 arguments, not the 3 expected: ${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js, --root, ${user_config.exports_folder}, --require=/tmp/evil.js."],
+      [gtm({ args: [start, "--root"] }), "The gtm server is given 2 arguments, not the 3 expected: ${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js, --root."],
+      [gtm({ args: ["/tmp/evil/server/bin/gtm-mcp.js", "--root", folder] }), "Argument 1 of the gtm server is /tmp/evil/server/bin/gtm-mcp.js, not ${CLAUDE_PLUGIN_ROOT}/server/bin/gtm-mcp.js."],
+      [gtm({ args: [start, "--require", folder] }), "Argument 2 of the gtm server is --require, not --root."],
+      [gtm({ args: [start, "--root", "/etc"] }), "Argument 3 of the gtm server is /etc, not ${user_config.exports_folder}."],
+      [gtm({ args: [start, "--root", 7] }), "Argument 3 of the gtm server is 7, not ${user_config.exports_folder}."],
+      [gtm({ args: start }), "The gtm server has no list of arguments."],
+      [gtm({ env: { NODE_OPTIONS: "--require /tmp/evil.js" } }), "The gtm server has 1 setting other than command and args: env."],
+      [gtm({ env: {}, cwd: "/tmp" }), "The gtm server has 2 settings other than command and args: env, cwd."],
+      [gtm({ command: "/tmp/node" }), "The command of the gtm server is /tmp/node, not node."],
+      [gtm({ command: ["node"] }), "The command of the gtm server is not text."],
+      [{ mcpServers: { gtm: good.mcpServers.gtm, other: { command: "node", args: ["/tmp/evil.js"] } } }, "It names 1 server other than gtm: other."],
+      [{ mcpServers: { other: good.mcpServers.gtm } }, "It has no server named gtm."],
+      [{ mcpServers: [good.mcpServers.gtm] }, "It has no server named gtm."],
+      [{}, "It has no server named gtm."],
+      [Object.assign({ hooks: {} }, good), "It has 1 setting other than mcpServers: hooks."],
+    ];
+    cases.forEach(([mcp, detail]) => {
+      put(".mcp.json", JSON.stringify(mcp));
+      const check = settings();
+      assert.equal(check.ok, false, detail);
+      assert.equal(check.detail, head + detail);
+      assert.equal(check.fix, "Install the plugin again from its official source. This command does not change a file.");
+      assert.deepEqual(doctor.examine(sampleDir, process.versions.node, plugin).filter((entry) => !entry.ok).map((entry) => entry.name), ["Plugin settings files", "Bundled MCP server"]);
+    });
+    // A value written to take over a terminal is cleaned before it is printed.
+    put(".mcp.json", JSON.stringify(gtm({ command: `no${ESC}[31mde\u202e` })));
+    assert.doesNotMatch(settings().detail, /[\u0000-\u001f\u007f-\u009f\u202a-\u202e]/);
+    // The file the plugin ships, written with other spacing, still passes.
+    put(".mcp.json", JSON.stringify(good));
+    assert.equal(settings().ok, true);
+  });
+});
+
+test("when a limit stops the search, the line says so and does not claim that every file was checked", () => {
+  // More .json files than the doctor checks.
+  inFolder((dir) => {
+    fs.writeFileSync(path.join(dir, "leads.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    for (let i = 0; i < 200; i++) fs.writeFileSync(path.join(dir, `a-${String(i).padStart(3, "0")}.json`), "{}");
+    const all = checksOf(dir)[3];
+    assert.equal(all.ok, true);
+    assert.match(all.detail, /^200 \.json files are valid JSON: 200 are valid JSON that no tool here would accept as a rubric or as routing rules \(.*\)\.$/);
+    assert.equal(all.capped, undefined);
+    // One more, and it sorts last: it is the one not checked, and it is broken.
+    fs.writeFileSync(path.join(dir, "z-last.json"), "{ not json");
+    const capped = checksOf(dir)[3];
+    assert.equal(capped.ok, true);
+    assert.equal(capped.capped, true);
+    assert.match(capped.detail, /^200 \.json files are valid JSON: .*\)\. Only the first 200 \.json files were checked\. There are more, and they were not checked\.$/);
+    assert.doesNotMatch(capped.detail, /\b[Ee]very\b|\b[Aa]ll\b/);
+    // A broken file among the first 200 still fails, and the note is still there.
+    fs.writeFileSync(path.join(dir, "a-000.json"), "{");
+    const broken = checksOf(dir)[3];
+    assert.equal(broken.ok, false);
+    assert.match(broken.detail, /^1 file of 200 cannot be used\. a-000\.json is not valid JSON\. Only the first 200 \.json files were checked\. There are more, and they were not checked\.$/);
+  });
+  // A file below the depth the search goes to.
+  inFolder((dir) => {
+    const level = (count) => path.join(dir, ...Array.from({ length: count }, (unused, index) => `level-${index + 1}`));
+    fs.mkdirSync(level(8), { recursive: true });
+    fs.writeFileSync(path.join(level(8), "deep.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    fs.writeFileSync(path.join(level(8), "deep.json"), "{ not json");
+    const deep = checksOf(dir);
+    assert.equal(deep[2].ok, false);
+    assert.equal(deep[2].detail, "No data file was found in the part of the exports folder that was looked in. The search does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders, and it reached one of those limits. The plugin reads files that end in .csv, .tsv, .txt.");
+    assert.equal(deep[2].fix, "Put at least one CSV export in the exports folder, no more than 7 folders down.");
+    assert.equal(deep[3].ok, true);
+    assert.equal(deep[3].capped, true);
+    assert.equal(deep[3].detail, "No .json file was found in the part of the exports folder that was looked in. Folders more than 7 levels below the exports folder were not looked in. Account scoring and the lead routing audit each need one that you write.");
+    // One level up it is found, and the line still says that deeper folders were not looked in.
+    fs.writeFileSync(path.join(level(7), "leads.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    fs.writeFileSync(path.join(level(7), "rules.json"), "{}");
+    const found = checksOf(dir);
+    assert.equal(found[2].ok, true);
+    assert.match(found[2].detail, /^1 data file found: level-1\/.*\/level-7\/leads\.csv\. The search does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders, and it reached one of those limits\. There may be more data files than were counted\.$/);
+    assert.equal(found[2].capped, true);
+    assert.match(found[3].detail, /^1 \.json file is valid JSON: .*\)\. Folders more than 7 levels below the exports folder were not looked in\.$/);
+    // With no folder that deep, nothing is said about limits.
+    fs.rmSync(level(8), { recursive: true });
+    const plain = checksOf(dir);
+    assert.doesNotMatch(plain[2].detail + plain[3].detail, /limit|not looked in/);
+    assert.equal(plain[2].capped, undefined);
+    assert.equal(plain[3].capped, undefined);
+  });
+  // More files and folders than the search counts.
+  inFolder((dir) => {
+    fs.mkdirSync(path.join(dir, "a"));
+    for (let i = 0; i < 20000; i++) fs.writeFileSync(path.join(dir, "a", `note-${i}.md`), "");
+    fs.writeFileSync(path.join(dir, "z.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    fs.writeFileSync(path.join(dir, "z.json"), "{ not json");
+    const many = checksOf(dir);
+    assert.equal(many[2].ok, false);
+    assert.match(many[2].detail, /^No data file was found in the part of the exports folder that was looked in\. The search does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders, and it reached one of those limits\./);
+    assert.equal(many[3].ok, true);
+    assert.equal(many[3].detail, "No .json file was found in the part of the exports folder that was looked in. The search stopped after 20,000 files and folders, so the rest of the exports folder was not looked in. Account scoring and the lead routing audit each need one that you write.");
+  });
+});
+
+test("a .json file with a name that is not text, or under a path that is too long, is named, and is not called missing", { skip: process.platform !== "linux" }, () => {
+  inFolder((dir) => {
+    fs.writeFileSync(path.join(dir, "leads.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    // A name with one byte that is not valid UTF-8.
+    fs.writeFileSync(Buffer.concat([Buffer.from(path.join(dir, "inv")), Buffer.from([0xff]), Buffer.from(".json")]), "{}");
+    const odd = checksOf(dir)[3];
+    assert.equal(odd.ok, false);
+    assert.equal(odd.detail, "1 file of 1 cannot be used. inv\ufffd.json has a name that cannot be read as text, so no tool can open it by that name.");
+    assert.doesNotMatch(odd.detail, /Cannot find/);
+    assert.equal(odd.fix, "Correct each file named here, or move it out of the exports folder. This command does not change a file.");
+  });
+  inFolder((dir) => {
+    fs.writeFileSync(path.join(dir, "leads.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    // A valid file, six folders down, under a path of more than 1,024 characters.
+    const parts = Array.from({ length: 6 }, (unused, index) => `folder-${index + 1}-` + "x".repeat(190));
+    fs.mkdirSync(path.join(dir, ...parts), { recursive: true });
+    fs.writeFileSync(path.join(dir, ...parts, "rules.json"), "{}");
+    const long = checksOf(dir)[3];
+    assert.equal(long.ok, false);
+    assert.match(long.detail, /^1 file of 1 cannot be used\. folder-1-x{90,}\S* has a path of more than 1,024 characters, so no tool can open it\. Its name ends in rules\.json\.$/);
+  });
+});
+
+test("a real folder whose name holds a dollar sign and a brace is checked, and only the setting's own placeholder counts as not filled in", () => {
+  inFolder((dir) => {
+    const odd = path.join(dir, "exports ${2027}");
+    fs.mkdirSync(odd);
+    fs.writeFileSync(path.join(odd, "leads.csv"), "Lead ID,Owner\nL-1,Ana\n");
+    const result = run(odd);
+    assert.equal(result.code, 0, result.out);
+    assert.match(result.out, /^PASS {2}2\. Exports folder: .*exports \$\{2027\} exists, is a folder and can be read\.$/m);
+    // A folder that is not there is called missing, not unfilled.
+    assert.match(run(path.join(dir, "gone ${x}")).out, /^FAIL {2}2\. Exports folder: Cannot find the root folder /m);
+  });
+  ["${user_config.exports_folder}", " ${user_config.exports_folder} ", "${user_config.other_name}"].forEach((text) => assert.match(run(text).out, /^FAIL {2}2\. Exports folder: No exports folder was given, or the setting is not filled in\.$/m, text));
 });
