@@ -20,8 +20,9 @@ Usage:
   node commission.js <deals.csv> --plan <plan.json> [options]
 
 The deals file is a CSV with one row for each closed deal: the rep and the
-amount, and if you have them a split percent, a date and a deal name. A row
-with a negative amount is a clawback.
+amount, and if you have it a split percent. A date and a deal name are
+accepted and checked but not used in the result. A row with a negative
+amount is a clawback.
 
 The plan is a small JSON file you write. "reps" is needed:
   "reps"                  [{ "name": "Ana Okafor", "quota": 300000 }]
@@ -36,10 +37,12 @@ One of these two is needed:
 The rest may be left out:
   "tiers"                 [{ "from": 0, "multiplier": 1 },
                            { "from": 100, "multiplier": 1.5 }]
-                          "from" is a percent of quota. Tier 1 starts at 0.
+                          "from" is a percent of quota. Tier 1 starts at 0,
+                          and its "from" may be left out.
   "tiers_pay"             "marginal" or "retroactive". Needed when there is
                           more than one tier. It is never assumed.
-  "threshold"             a percent of quota. Below it nothing is paid.
+  "threshold"             a percent of quota. Below it commission is zero
+                          whatever the bookings are, including below zero.
   "cap_amount"            a cap on each rep's commission, as an amount
   "cap_percent"           or as a percent of target commission
   "name"                  a name for the plan or the period
@@ -58,10 +61,11 @@ Columns are guessed from exact header names and printed. To name one yourself,
 give its header or its position (1 is the first column), or "none" to skip it:
   --rep --amount --split --date --deal
 
-Every amount is held in whole cents. An amount with more than two decimal
-places is left out and named, not rounded. Each band's commission is rounded
-once, to the nearest cent, a half away from zero. A deal row for a rep who
-is not in the plan is counted apart and pays nothing.
+Every amount is held in whole cents. An amount with more than two digits
+after the decimal point, zeros included, is left out and named, not
+rounded. Each band's commission is rounded once, to the nearest cent, a
+half away from zero. A deal row for a rep who is not in the plan is counted
+apart and pays nothing.
 This is arithmetic on your plan and your deals. It is not payroll, tax or
 legal advice. The input files are never changed. Nothing is sent anywhere.
 Exit codes: 0 done, 2 could not run.`;
@@ -105,7 +109,8 @@ function body(file, options, session) {
   if (columns.amount === -1) throw new c.UsageError(`Could not find the amount column. Name it with --amount. ${c.columnList(table.headers)}`);
   const deals = guarded(() => plan.dealsFromTable(table, columns));
   const result = guarded(() => plan.calculate(checked, deals));
-  const { lines, data } = plan.report(result, limit);
+  // The report refuses a figure too large to hold exactly, so it is guarded too.
+  const { lines, data } = guarded(() => plan.report(result, limit));
 
   if (options.out !== undefined) {
     // Every deal row as it was given, with what it was counted as.
@@ -116,7 +121,7 @@ function body(file, options, session) {
     deals.leftOut.forEach((entry) => leftOut.set(entry.row, entry.reason));
     const rows = [["Row"].concat(table.headers, ["Credit", "Counted as"])];
     table.rows.forEach((cells, index) => {
-      const line = index + 2;
+      const line = c.rowNumber(table, index);
       const row = counted.get(line);
       // A credit is a number the script worked out, so it is saved as a number.
       if (!row) rows.push([line].concat(cells, ["", `Left out: ${leftOut.get(line)}`]));

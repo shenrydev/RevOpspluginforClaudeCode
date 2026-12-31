@@ -8,9 +8,9 @@ const path = require("node:path");
 const COMMISSION_FILE = path.join(__dirname, "..", "..", "skills", "sales-commission", "scripts", "commission-plan.js");
 const DIFF_FILE = path.join(__dirname, "..", "..", "skills", "snapshot-diff", "scripts", "export-diff.js");
 const CALENDAR_FILE = path.join(__dirname, "..", "..", "skills", "renewal-calendar", "scripts", "renewal-calendar.js");
-const COMMISSION_HASH = "408a98a9a036c6e8b13467ee536ca9bbdcd2d5057bfd40afe15b31a58aa84fe3";
-const DIFF_HASH = "25dc55178c4536c351351cf628f2ec89fa2b9deb5e35ded24d61bb737c0ddb72";
-const CALENDAR_HASH = "1afd133ae24b6f60d32e45522c865ba4435a17c7e469930bef1c83806abcaedc";
+const COMMISSION_HASH = "3f459d0f66452205402481c23b86619376a736835cba789562d340cef0714781";
+const DIFF_HASH = "019d724487cbd5852a8d78274c958e6944cd3723dd71da612a6b037328f09d53";
+const CALENDAR_HASH = "9c3dc37a1a17a2a68101eae8ad85e838f8108a6f173435cdc4053792a064c86c";
 
 // ---- Everything below this line is the same in both repositories. ----
 
@@ -321,10 +321,12 @@ test("sales commission: names are one clean line, built-in names are only names,
   const euro = payOf(withPlan({ currency: "EUR" }));
   assert.equal(euro.lines[0], "Answer: Total payout \u20ac101,930 on \u20ac1,427,833.34 of bookings, about 7.14% of bookings. 5 reps, marginal tiers.");
   assert.deepEqual(euro.data.team, payOf(PLAN).data.team);
-  // The largest amounts still give exact figures and plain text.
-  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 100 }] }, [1000000000000], { quota: 1000000000000 });
-  assert.equal(large.team.commission, 100000000000000);
+  // The largest amounts that can be held exactly still give exact figures and plain text.
+  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 90 }] }, [1000000000000], { quota: 1000000000000 });
+  assert.equal(large.team.commission, 90000000000000);
   assert.doesNotMatch(JSON.stringify(large), /e\+|Infinity|NaN/);
+  // Past 9,007,199,254,740,991 cents a plain number is no longer exact, so the result is refused.
+  assert.throws(() => one({ base_rate: 100, tiers: [{ from: 0, multiplier: 100 }] }, [1000000000000], { quota: 1000000000000 }), (error) => error instanceof commission.PlanError && /too large to give exactly/.test(error.message));
 });
 
 test("sales commission: the limit caps the tier arithmetic and says how many reps are not shown", () => {
@@ -593,4 +595,170 @@ test("renewal calendar: hostile cells and headers named after built-in propertie
   assert.deepEqual(data.inTheWindow.list.map((row) => row.account.slice(0, 11)), ["x".repeat(11), "__proto__", "constructor"]);
   assert.equal({}.polluted, undefined);
   assert.deepEqual(Object.keys(Object.prototype), []);
+});
+
+// ---- Fixes from the 0.7.0 review ----
+
+test("sales commission: below the threshold with bookings below zero, the lines say nothing is paid and nothing is carried", () => {
+  const plan = commission.check({ on_target_commission: 10000, threshold: 40, reps: [{ name: "Rep", quota: 100000 }] });
+  const { lines, data } = commission.report(commission.calculate(plan, commission.dealsFromRows([{ rep: "Rep", amount: -5000 }])));
+  // The math is the rule of the Sales Commission Calculator and is not changed.
+  assert.deepEqual([data.reps[0].bookings, data.reps[0].commissionFromTheTiers, data.reps[0].commission, data.reps[0].payout, data.reps[0].balanceCarriedForward, data.reps[0].belowThreshold], [-5000, -500, 0, 0, 0, true]);
+  const text = lines.join("\n");
+  assert.doesNotMatch(text, /-\$500 not paid/);
+  assert.doesNotMatch(text, /so nothing is paid\s+\$500$/m);
+  assert.match(text, /Below the 40% threshold: nothing to pay and nothing carried forward/);
+  assert.match(text, /-5% is below 40%, so the -\$500 from the tiers is not charged: nothing is paid and nothing is carried forward$/m);
+  const clawbacks = lines.find((line) => line.startsWith("Clawbacks: "));
+  assert.match(clawbacks, /A rep below the threshold gets zero commission whatever the bookings are, including below zero, so that rep is paid no commission and no commission below zero is carried forward\.$/);
+  // With no threshold the line is as it was, and commission below zero is carried.
+  const open = commission.report(commission.calculate(commission.check({ on_target_commission: 10000, reps: [{ name: "Rep", quota: 100000 }] }), commission.dealsFromRows([{ rep: "Rep", amount: -5000 }])));
+  assert.ok(open.lines.includes("Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes."));
+  assert.equal(open.data.reps[0].balanceCarriedForward, 500);
+  // A rep below the threshold with bookings above zero reads as before.
+  const usual = one({ on_target_commission: 10000, threshold: 40 }, [5000]);
+  assert.equal(usual.reps[0].commissionFromTheTiers, 500);
+  const usualLines = commission.report(commission.calculate(commission.check({ on_target_commission: 10000, threshold: 40, reps: [{ name: "Rep", quota: 100000 }] }), commission.dealsFromRows([{ rep: "Rep", amount: 5000 }]))).lines.join("\n");
+  assert.match(usualLines, /Below the 40% threshold: \$500 not paid/);
+  assert.match(usualLines, /5% is below 40%, so nothing is paid\s+-\$500$/m);
+});
+
+test("sales commission: an amount with more than two digits after the decimal point is left out or refused, zeros included", () => {
+  const table = { headers: ["rep", "amount", "split"], rows: [["A", "1.200", ""], ["A", "45.000", ""], ["A", "1.234", ""], ["A", "1,200.000", ""], ["A", "1.20", ""], ["A", "7.", ""], ["A", "10", "50.000"], ["A", "10", "50.00"]] };
+  const { data } = payOf({ base_rate: 10, reps: [{ name: "A", quota: 1000 }] }, table, { rep: 0, amount: 1, split: 2 });
+  const fine = "the amount has more than two decimal places";
+  assert.deepEqual(data.leftOut.list, [
+    { row: 2, reason: fine },
+    { row: 3, reason: fine },
+    { row: 4, reason: fine },
+    { row: 5, reason: fine },
+    { row: 8, reason: "the split is not a percent from 0 to 100 with at most two decimal places" },
+  ]);
+  assert.equal(data.reps[0].bookings, 13.2);
+  // A number in a plan or a list has no written zeros to count, and three real places are refused.
+  assert.equal(one({ base_rate: 10 }, [1.2]).reps[0].bookings, 1.2);
+  assert.throws(() => commission.dealsFromRows([{ rep: "A", amount: 1.234 }]), /more than two decimal places/);
+});
+
+test("sales commission: the date and the deal name are checked and not used, and the wording says so", () => {
+  const table = { headers: ["rep", "amount", "date", "deal"], rows: [["A", "10", "someday", "Alder"], ["A", "10", "2027-01-05", "Birch"]] };
+  const { lines, data } = payOf({ base_rate: 10, reps: [{ name: "A", quota: 1000 }] }, table, { rep: 0, amount: 1, date: 2, deal: 3 });
+  assert.equal(data.dealRows.datesNotKept, 1);
+  assert.ok(lines.includes("Dates not kept: 1. A date is accepted and checked but not used in the result, so those rows are still counted."));
+  assert.doesNotMatch(lines.join("\n"), /is shown/);
+  assert.doesNotMatch(lines.join("\n"), /Alder|Birch|2027-01-05/);
+});
+
+test("sales commission: a result too large to hold exactly is refused with a plain message", () => {
+  const huge = () => commission.report(commission.calculate(commission.check({ on_target_commission: 1000000000000, reps: [{ name: "Rep", quota: 0.01 }] }), commission.dealsFromRows([{ rep: "Rep", amount: 999999999999.99 }])));
+  assert.throws(huge, (error) => error instanceof commission.PlanError && /^The commission of Rep is too large to give exactly\. It passes 90,071,992,547,409\.91\. Check the quota, the on-target commission and the deal amounts\.$/.test(error.message));
+  // The largest amounts that the plan limits allow at a sane rate still work.
+  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 90 }] }, [1000000000000], { quota: 1000000000000 });
+  assert.equal(large.team.commission, 90000000000000);
+  // A rate too large for the structured result is refused too, not rounded.
+  assert.throws(() => commission.report(commission.calculate(commission.check({ on_target_commission: 1000000000000, reps: [{ name: "Rep", quota: 0.01 }] }), commission.dealsFromRows([{ rep: "Rep", amount: 0.01 }]))), (error) => error instanceof commission.PlanError && /too large to give exactly/.test(error.message));
+  const safe = (value) => {
+    if (typeof value === "number") assert.ok(Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER / 100, String(value));
+    else if (value !== null && typeof value === "object") Object.values(value).forEach(safe);
+  };
+  safe(large);
+});
+
+test("the shared files take hidden characters out of everything they show", () => {
+  const TAGS = "\u{e0001}\u{e0049}\u{e0067}\u{e007f}";
+  const ZERO = "\u200b\u200c\u200d\u2060\u2061\u2064\u00ad";
+  const HIDDEN = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff\u{e0000}-\u{e007f}]/u;
+  const name = `Ana${TAGS} Oka${ZERO}for`;
+  // Commission: a name with hidden characters is the same rep as the clean name.
+  assert.equal(commission.cleanName(name), "Ana Okafor");
+  const paid = commission.report(commission.calculate(commission.check({ name, base_rate: 10, reps: [{ name, quota: 100 }] }), commission.dealsFromTable({ headers: [`rep${TAGS}`, "amount"], rows: [["Ana Okafor", "100"], [`Zed${TAGS}${ZERO}`, "5"]] }, { rep: 0, amount: 1 })));
+  assert.equal(paid.data.reps[0].payout, 10);
+  paid.lines.forEach((line) => assert.doesNotMatch(line, HIDDEN));
+  assert.doesNotMatch(JSON.stringify(paid.data), HIDDEN);
+  // Snapshot diff and the renewal calendar: show() takes them out.
+  [diff.show, calendar.show].forEach((show) => {
+    assert.equal(show(`a${TAGS}b${ZERO}c`), "abc");
+    assert.equal(show(`a${TAGS}b${ZERO}c`, 3), "abc");
+    assert.equal(show("x\u2066y\u2069z\u200fq\u061cr"), "x y z q r");
+    assert.equal(show(`${ESC}[2Jx`), "[2Jx");
+  });
+  const changed = diff.report(diff.compare({ headers: ["ID", `Na${TAGS}me`], rows: [[`a${TAGS}1`, "x"]] }, { headers: ["ID", `Na${TAGS}me`], rows: [[`a${TAGS}1`, `y${ZERO}${TAGS}`]] }, { idBefore: 0, idAfter: 0 }));
+  changed.lines.forEach((line) => assert.doesNotMatch(line, HIDDEN));
+  assert.doesNotMatch(JSON.stringify(changed.data), HIDDEN);
+  const renewals = calendar.report(calendar.calendar({ headers: [`Acc${TAGS}ount`, "Renewal Date"], rows: [[`Al${ZERO}der${TAGS}`, "2027-02-20"]] }, { asOf: "2027-02-15", months: 1, columns: { account: 0, renewal: 1, amount: -1 } }));
+  renewals.lines.forEach((line) => assert.doesNotMatch(line, HIDDEN));
+  assert.doesNotMatch(JSON.stringify(renewals.data), HIDDEN);
+  assert.equal(renewals.data.inTheWindow.list[0].account, "Alder");
+});
+
+test("snapshot diff: two cells that are shown the same say where they differ", () => {
+  const long = "a".repeat(50);
+  const before = { headers: ["ID", "Note", "Name", "Code"], rows: [["r1", `${long}X tail`, "Ana\tOkafor", "ab\u200bc"], ["r2", "same", "same", "same"]] };
+  const after = { headers: ["ID", "Note", "Name", "Code"], rows: [["r1", `${long}Y tail`, "Ana Okafor", "abc"], ["r2", "same", "same", "same2"]] };
+  const { lines, data } = diffOf(before, after, { idAfter: 0 });
+  const shown = `"${"a".repeat(39)}\u2026"`;
+  assert.ok(lines.includes(`    Note: ${shown} became ${shown}. The two first differ at character 51: "\u2026aaaaaaaaaaX tail" became "\u2026aaaaaaaaaaY tail".`), lines.join("\n"));
+  assert.ok(lines.includes('    Name: "Ana Okafor" became "Ana Okafor". The two differ only in spacing or in characters that do not show, first at character 4.'));
+  assert.ok(lines.includes('    Code: "abc" became "abc". The two differ only in spacing or in characters that do not show, first at character 3.'));
+  // A change that can be seen is printed as it always was.
+  assert.ok(lines.includes('    Code: "same" became "same2"'));
+  lines.filter((line) => line.includes(" became ")).forEach((line) => {
+    const sides = /: (.+?) became (.+?)(\. The two |$)/.exec(line);
+    assert.ok(sides[1] !== sides[2] || sides[3] !== "", line);
+  });
+  const cells = data.changed.list[0].cells;
+  assert.deepEqual(cells[0].difference, { at: 51, before: "\u2026aaaaaaaaaaX tail", after: "\u2026aaaaaaaaaaY tail", onlyInSpacingOrHiddenCharacters: false });
+  assert.deepEqual(cells[1].difference, { at: 4, before: null, after: null, onlyInSpacingOrHiddenCharacters: true });
+  assert.deepEqual(data.changed.list[1].cells, [{ column: "Code", before: "same", after: "same2" }]);
+  // A long window is cut on both sides, and the window never holds a control character.
+  const far = diffOf({ headers: ["ID", "Note"], rows: [["r1", `${long}X${"b".repeat(80)}`]] }, { headers: ["ID", "Note"], rows: [["r1", `${long}${ESC}${"b".repeat(80)}`]] }, { idAfter: 0 });
+  const line = far.lines.find((entry) => entry.includes("first differ"));
+  assert.match(line, /The two first differ at character 51: "\u2026a{10}Xb{19}\u2026" became "\u2026a{10} b{19}\u2026"\.$/);
+  assert.doesNotMatch(line, CONTROL);
+});
+
+test("snapshot diff: a column with the header of the other file's ID column is listed as not compared", () => {
+  const before = { headers: ["Email", "Id", "Stage"], rows: [["a@example.com", "1", "Open"]] };
+  const after = { headers: ["Id", "Email", "Stage"], rows: [["a@example.com", "b@example.com", "Won"]] };
+  const { lines, data } = diff.report(diff.compare(before, after, { idBefore: 0, idAfter: 0 }));
+  assert.deepEqual(data.comparedColumns, ["Stage"]);
+  assert.ok(lines.includes("In the newer file, not compared, because its header is the header of the older file's record ID column: Email"), lines.join("\n"));
+  assert.ok(lines.includes("In the older file, not compared, because its header is the header of the newer file's record ID column: Id"));
+  assert.deepEqual(data.notComparedBecauseOfAnIdHeader, { olderFile: ["Id"], newerFile: ["Email"] });
+  // Every column of each file is the ID, compared, only in one file, left out as asked, or on these lines.
+  assert.deepEqual([data.onlyInTheOlderFile, data.onlyInTheNewerFile], [[], []]);
+  // With the same ID header in both files there is nothing to list.
+  const same = diffOf(BEFORE, AFTER);
+  assert.deepEqual(same.data.notComparedBecauseOfAnIdHeader, { olderFile: [], newerFile: [] });
+  assert.ok(!same.lines.some((line) => line.includes("because its header is")));
+});
+
+test("the shared files number a row as the file does when the table carries its row numbers", () => {
+  // A table read from a file with blank lines carries rowNumbers: the real row of each record.
+  const deals = { headers: ["rep", "amount"], rows: [["A", "10"], ["A", "x"], ["", "5"]], rowNumbers: [3, 6, 9] };
+  const paid = payOf({ base_rate: 10, reps: [{ name: "A", quota: 1000 }] }, deals, { rep: 0, amount: 1 });
+  assert.deepEqual(paid.data.leftOut.list, [{ row: 6, reason: "the amount is not a number that can be read" }, { row: 9, reason: "no rep" }]);
+  assert.deepEqual(commission.dealsFromTable(deals, { rep: 0, amount: 1 }).rows.map((row) => row.row), [3]);
+  const before = { headers: ["ID", "Stage"], rows: [["a1", "Open"], ["a2", "Open"], ["", "x"], ["a1", "again"]], rowNumbers: [2, 4, 5, 9] };
+  const after = { headers: ["ID", "Stage"], rows: [["a1", "Won"], ["a3", "Open"], ["", "x"], ["a3", "again"]], rowNumbers: [3, 4, 7, 8] };
+  const { data } = diff.report(diff.compare(before, after, { idBefore: 0, idAfter: 0 }));
+  assert.deepEqual([data.changed.list[0].rowBefore, data.changed.list[0].rowAfter], [2, 3]);
+  assert.deepEqual([data.added.list[0].row, data.removed.list[0].row], [4, 4]);
+  assert.deepEqual([data.rowsWithNoId.olderFile.rowNumbers, data.rowsWithNoId.newerFile.rowNumbers], [[5], [7]]);
+  assert.deepEqual([data.rowsThatRepeatAnId.olderFile.rowNumbers, data.rowsThatRepeatAnId.newerFile.rowNumbers], [[9], [8]]);
+  const made = calendar.calendar({ headers: ["Account", "Renewal Date"], rows: [["Alder", "2027-02-20"], ["Birch", ""], ["Cedar", "soon"]], rowNumbers: [2, 5, 11] }, { asOf: "2027-02-15", months: 1, columns: { account: 0, renewal: 1, amount: -1 } });
+  assert.deepEqual([made.every.map((entry) => entry.row), made.noDay, made.unreadable], [[2, 5, 11], [5], [11]]);
+  // A table built by hand has none, and its rows count from 2.
+  assert.deepEqual(commission.dealsFromTable({ headers: ["rep", "amount"], rows: [["A", "10"]] }, { rep: 0, amount: 1 }).rows[0].row, 2);
+});
+
+test("renewal calendar: cents are read from the text, and more than two decimal places is an amount not read", () => {
+  assert.deepEqual(["1.005", "8.325", "2.675", "1.000", "0.001"].map((text) => calendar.readCents(text)), [null, null, null, null, null]);
+  assert.deepEqual(["1", "1.5", "1.50", "8.32", "2.68", "-3", "-0.07", "$40,000.50", "1,250", "0.29", "1.15", "999999999999.99", "1000000000000", "1000000000000.01", "0001.10"].map((text) => calendar.readCents(text)), [100, 150, 150, 832, 268, -300, -7, 4000050, 125000, 29, 115, 99999999999999, 100000000000000, null, 110]);
+  assert.deepEqual(["", "1.", ".5", "1e3", "1,25", "12 000", "abc", "9".repeat(41)].map((text) => calendar.readCents(text)), [null, null, null, null, null, null, null, null]);
+  const { lines, data } = calendarOf({}, { headers: ["Account", "Renewal Date", "ARR"], rows: [["Alder", "2027-02-20", "1.005"], ["Birch", "2027-02-21", "8.32"]] });
+  assert.equal(data.inTheWindow.amount, 8.32);
+  assert.deepEqual(data.inTheWindow.list.map((row) => row.amountRead), ["not read", "read"]);
+  assert.ok(lines.includes("In the window, 0 renewals have no amount and 1 has an amount that could not be read. They are counted with no amount."), lines.join("\n"));
+  assert.ok(lines.some((line) => /^ {2}row 2 .*\(amount not read\)$/.test(line)));
 });

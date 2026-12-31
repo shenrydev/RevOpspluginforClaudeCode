@@ -201,7 +201,7 @@ function analyse(table, options) {
     const created = c.parseDate(createdText, options.dayFirst);
     if (!created) return void leftOut.createdNotRead++;
     const deal = {
-      row: index + 2,
+      row: c.rowNumber(table, index),
       outcome,
       name: cell(row, "name"),
       created: c.isoDay(created.ms),

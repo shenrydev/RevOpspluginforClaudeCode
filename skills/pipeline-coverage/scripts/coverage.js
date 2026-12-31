@@ -398,7 +398,7 @@ function analyse(table, options) {
       owner.usableAmount += value;
       owner.weighted += weighted;
     }
-    deals.push({ row: index + 2, amount, stage: stageName, owner: ownerName, name: cell(row, "name"), closeDay, lateBy, reasons, winRate: stage.winRate, weighted, cells: row });
+    deals.push({ row: c.rowNumber(table, index), amount, stage: stageName, owner: ownerName, name: cell(row, "name"), closeDay, lateBy, reasons, winRate: stage.winRate, weighted, cells: row });
   });
 
   // The weighted total is the sum over the stages.

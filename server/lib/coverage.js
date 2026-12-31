@@ -306,7 +306,7 @@ function analyse(table, options) {
     }
     if (reasons.length > 0) {
       flags.deals++;
-      if (flags.rows.length < MAX_FLAGGED) flags.rows.push({ row: index + 2, stage: stageName, amount, closeDate: closeDay === null ? null : c.isoDay(closeDay * c.DAY), reasons });
+      if (flags.rows.length < MAX_FLAGGED) flags.rows.push({ row: c.rowNumber(table, index), stage: stageName, amount, closeDate: closeDay === null ? null : c.isoDay(closeDay * c.DAY), reasons });
     }
   });
 

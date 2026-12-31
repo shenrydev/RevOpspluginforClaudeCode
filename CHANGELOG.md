@@ -16,7 +16,22 @@ Commission, a comparison of two exports and a renewal calendar, as skills and as
 - The README table of other tools gains the Sales Commission Calculator.
 - Still no dependencies, no hooks and no network code. The server still writes nothing.
 
-Nothing changes in the results of the checks that were already there. The only changed copies of existing code are the server's start file and package file, its tool list, and three files that now share their header names with the new mapping tool.
+Nothing changes in the results of the checks that were already there, except for the fixes listed under Fixed. Apart from those fixes, the only changed copies of existing code are the server's start file and package file, its tool list, and three files that now share their header names with the new mapping tool.
+
+### Fixed
+
+The copies were synced again to both upstream projects after a code review of their 0.7.0 versions. The version numbers are the same. The commits are new, and some results change.
+
+- Row numbers are the rows of the file. Blank rows were dropped before rows were numbered. Every row number a tool or a script gives is now the row a spreadsheet program shows, blank rows counted, and `explain_match` takes its `row` the same way. A file with no blank rows gives the same numbers as before.
+- Hidden characters. Zero width characters, the invisible operators U+2060 to U+2064, the soft hyphen and the Unicode tag characters are taken out of everything a tool returns or a script prints.
+- A saved CSV. A cell with a semicolon, a tab or a pipe is now saved in quotes, and when any part after a semicolon or a tab would start a formula the cell gets the leading `'`.
+- Commission, below the threshold with bookings below zero. The rule is unchanged: commission is zero and nothing is carried forward. The result no longer prints an amount "not paid" for such a rep. It says there is nothing to pay and nothing carried forward. No figure changed.
+- Commission, amounts. In a file, an amount or a split percent with more than two digits after the decimal point is left out and named, zeros included, so `1.200` is left out like `1.234`. A plan and deals whose commission or payout would pass 90,071,992,547,409.91 are refused, because a figure that large cannot be given exactly.
+- Commission, the plan. The `sales_commission` tool now lets the first tier leave out its `from`, as the script always did. A date and a deal name are accepted and checked but not used in the result, and the skill now says so.
+- Comparison of two exports. When the two sides of a changed cell are shown the same, the line says where they first differ, or that they differ only in spacing or in characters that do not show. When the two ID columns have different headers, a column with the header of the other file's ID column is listed as not compared, with the reason. The newer file's ID header is matched in the older file as text, so a header such as `7` is not read as a position. `--id none` and `--before-id none` are refused in plain words.
+- Renewals. An amount with more than two decimal places is never rounded. It counts as an amount that could not be read.
+- `upstream.json` records the two new commits and the SHA-256 of the 75 copied files that changed, out of 150. No file was added or removed. The copy of `lib/match.js` is unchanged. The changed upstream tests come along, with a new file of tests for these fixes in `test/server` and in `test/skills`.
+- The instruction files of seven skills, and of `crm-dedupe`, say how rows are numbered and carry the points above. SECURITY.md gains the rows on hidden characters and on cells with a semicolon, and now gives one count of the doctor's file system calls: two calls, `readdirSync` and `readFileSync`, each in two places.
 
 ## 0.5.0
 

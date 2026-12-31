@@ -60,7 +60,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/renewals.js" "${CLAUDE_SKILL_DIR}/sample/renew
 
 - "Renewals by month" counts each renewal in the month of its renewal date and adds up the amounts as written. A month with none is shown with zero.
 - The notice section lists renewals whose date is from the date given to that date plus the notice period. The notice date is the renewal date less the notice period. A notice date before the date given has already passed. Say that as a fact, not as a fault.
-- A renewal with no amount, or one that could not be read, is still counted. The line under the table says how many.
+- A renewal with no amount, or one that could not be read, is still counted. The line under the table says how many. An amount with more than two decimal places is never rounded: it counts as one that could not be read.
+- Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted.
 - Rows before the date given are listed apart and are not in the window. They may be renewed already, lapsed, or simply not updated. The file does not say which.
 - Amounts are not converted. If the file mixes currencies, the totals are not meaningful. Say so.
 

@@ -109,11 +109,17 @@ function roundMoney(value) {
 }
 
 // A name, made one line and cut to a fixed length. Control and
-// text-direction characters become spaces, so a name cannot hide text.
+// text-direction characters become spaces, and characters that show nothing
+// (zero width characters, the soft hyphen and the tag characters) are taken
+// out, so a name cannot hide text.
 function cleanName(value, most) {
   const max = most || MAX_NAME;
   let text = typeof value === "string" ? value : "";
-  text = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, " ").replace(/\s+/g, " ").trim();
+  text = text
+    .replace(/[\u00ad\u200b-\u200d\u2060-\u2064\u{e0000}-\u{e007f}]/gu, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (text.length > max) {
     text = text.slice(0, max);
     const last = text.charCodeAt(text.length - 1);

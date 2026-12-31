@@ -65,7 +65,7 @@ Read the "Columns used" line before anything else.
 - "Amount" is the sum of the Amount column for those deals, in whatever currency the file uses. The script does not convert currencies. If the file mixes currencies, say the totals are not meaningful.
 - "Could not read" counts cells with a date or amount the script was not sure of. Those cells were skipped, not guessed.
 - The owner table is sorted by flagged deals. "(no owner)" is deals with an empty owner cell.
-- "Worst rows" lists the deals with the most problems first. Row numbers match the spreadsheet when the file has no blank rows: the header is row 1.
+- "Worst rows" lists the deals with the most problems first. Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted, with the header on row 1 unless blank rows come before it.
 
 ## What to report back
 

@@ -162,7 +162,7 @@ const TOOLS = [
       const table = root.loadTable(args.file);
       const wanted = args.rows === undefined ? 5 : args.rows;
       const headers = table.headers.slice(0, PREVIEW_COLUMNS).map((header) => c.show(header, PREVIEW_CELL));
-      const rows = table.rows.slice(0, wanted).map((row, index) => ({ row: index + 2, cells: row.slice(0, PREVIEW_COLUMNS).map((cell) => c.show(cell, PREVIEW_CELL)) }));
+      const rows = table.rows.slice(0, wanted).map((row, index) => ({ row: c.rowNumber(table, index), cells: row.slice(0, PREVIEW_COLUMNS).map((cell) => c.show(cell, PREVIEW_CELL)) }));
       const hidden = Math.max(0, table.headers.length - PREVIEW_COLUMNS);
       const lines = [
         `File: ${table.shown}`,
@@ -664,10 +664,10 @@ const TOOLS = [
           items: schema(
             {
               rep: { type: "string", minLength: 1, maxLength: 200, description: `The rep, written as in reps. At most ${commission.MAX_NAME} characters are kept.` },
-              amount: { type: "number", minimum: -commission.MAX_MONEY, maximum: commission.MAX_MONEY, description: "The deal amount, with at most two decimal places. A negative amount is a clawback." },
+              amount: { type: "number", minimum: -commission.MAX_MONEY, maximum: commission.MAX_MONEY, description: "The deal amount, with at most two decimal places. A negative amount is a clawback. In a file, an amount written with more than two digits after the decimal point, zeros included, is left out and named." },
               split: { type: "number", minimum: 0, maximum: 100, description: "The percent of the deal this rep is credited with. Default 100." },
-              date: { type: "string", maxLength: 40, description: "The close date. It is shown and never used in the math." },
-              deal: { type: "string", maxLength: 200, description: `A name for the deal. At most ${commission.MAX_DEAL_NAME} characters are kept.` },
+              date: { type: "string", maxLength: 40, description: "The close date. It is accepted and checked but not used in the result." },
+              deal: { type: "string", maxLength: 200, description: "A name for the deal. It is accepted and checked but not used in the result." },
             },
             ["rep", "amount"],
           ),
@@ -685,16 +685,16 @@ const TOOLS = [
           type: "array",
           items: schema(
             {
-              from: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "The percent of quota the tier starts at. The first tier starts at 0." },
+              from: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "The percent of quota the tier starts at. The first tier starts at 0, and its from may be left out. Every later tier needs one." },
               multiplier: { type: "number", minimum: 0, maximum: commission.MAX_MULTIPLIER, description: "The multiplier of the base rate the tier pays, such as 1.5." },
             },
-            ["from", "multiplier"],
+            ["multiplier"],
           ),
           minItems: 1,
           maxItems: commission.MAX_TIERS,
           description: `The tiers, lowest first, at most ${commission.MAX_TIERS}. Default: one tier from 0 at 1 x the base rate.`,
         },
-        threshold: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "A percent of quota. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit. Default: none." },
+        threshold: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "A percent of quota. Below it commission is zero whatever the bookings are, including below zero, and nothing is carried forward. At or above it, commission is paid on all bookings from the first unit. Default: none." },
         cap_amount: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "A cap on each rep's commission from the tiers, as an amount. Give this or cap_percent, not both. Default: none." },
         cap_percent: { type: "number", minimum: 0, maximum: commission.MAX_CAP_PERCENT, description: "A cap on each rep's commission from the tiers, as a percent of the rep's target commission. Default: none." },
         reps: {
@@ -718,8 +718,8 @@ const TOOLS = [
         rep_column: column("the rep"),
         amount_column: column("the deal amount"),
         split_column: column("the split percent"),
-        date_column: column("the close date"),
-        deal_column: column("the deal name"),
+        date_column: column("the close date, which is accepted and checked but not used in the result"),
+        deal_column: column("the deal name, which is accepted and checked but not used in the result"),
       },
       ["reps"],
     ),
@@ -769,7 +769,11 @@ const TOOLS = [
       const before = root.loadTable(args.before);
       const idAfter = c.chooseColumn(after.headers, args.id_column, diff.ID_NAMES, "id_column");
       if (idAfter === -1) throw new c.UsageError(`Could not tell which column holds the record ID. ${c.columnList(after.headers)} Name it with id_column.`);
-      const idBefore = args.before_id_column === undefined ? c.findColumn(before.headers, after.headers[idAfter]) : c.findColumn(before.headers, args.before_id_column);
+      // The newer export's ID header is carried over as text, never as a
+      // position: a header such as "7" names the column called 7, not the
+      // seventh column. A position is only for a value the caller typed.
+      const carried = after.headers[idAfter].trim().toLowerCase();
+      const idBefore = args.before_id_column === undefined ? before.headers.findIndex((header) => header.trim().toLowerCase() === carried) : c.findColumn(before.headers, args.before_id_column);
       if (idBefore === -1 && args.before_id_column !== undefined) throw new c.UsageError(`before_id_column: there is no column called ${c.show(args.before_id_column, 60)} in the older export. ${c.columnList(before.headers)}`);
       if (idBefore === -1) throw new c.UsageError(`The older export has no column called ${c.show(after.headers[idAfter], 60)}. ${c.columnList(before.headers)} Name its record ID column with before_id_column.`);
       return calculated(diff.DiffError, () => {

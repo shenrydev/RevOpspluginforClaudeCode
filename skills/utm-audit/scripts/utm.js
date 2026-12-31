@@ -120,7 +120,7 @@ function readLinks(file, options, session) {
   const column = c.chooseColumn(table.headers, options.column, URL_COLUMNS, "--column");
   if (column === -1) throw new c.UsageError(`Could not tell which column holds the links. ${c.columnList(table.headers)} Name it with --column.`);
   return {
-    links: table.rows.map((row, index) => ({ row: index + 2, link: row[column].trim() })).filter((entry) => entry.link !== ""),
+    links: table.rows.map((row, index) => ({ row: c.rowNumber(table, index), link: row[column].trim() })).filter((entry) => entry.link !== ""),
     source: `column ${c.show(table.headers[column], 40)}`,
     rowWord: "row",
     empty: table.rows.filter((row) => row[column].trim() === "").length,

@@ -15,8 +15,8 @@ const capacity = require(CAPACITY_FILE);
 const ltv = require(LTV_FILE);
 // SHA-256 of each file with its line ends as LF, so a checkout that changes them still matches.
 const hashOf = (file) => crypto.createHash("sha256").update(fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n")).digest("hex");
-const CAPACITY_HASH = "2f6ccf0d9c456db883ade7bd037d11e62ce865dee329f68ef0de3058365906fd";
-const LTV_HASH = "28107d11a3880a8e0ee1f9487e09d81345e2dcadf28f09d72b548a3db38e06be";
+const CAPACITY_HASH = "c57d8a4be066490108b780a8944208578659995fb2cec346a67361cdbcb9f997";
+const LTV_HASH = "9dd93ec3b1fa7bb3b0f6fa4094ccfa1498efcf484db14c51a565c2033bf9d2f5";
 
 // ---- Everything below this line is the same in both repositories. ----
 

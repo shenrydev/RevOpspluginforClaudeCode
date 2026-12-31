@@ -87,7 +87,7 @@ function readLinks(name, text, column, parseTable, maxRows) {
   const index = c.chooseColumn(table.headers, column, URL_COLUMNS, "column");
   if (index === -1) throw new c.UsageError(`Could not tell which column holds the links. ${c.columnList(table.headers)} Name it with the column argument.`);
   return {
-    links: table.rows.map((row, position) => ({ row: position + 2, link: row[index].trim() })).filter((entry) => entry.link !== ""),
+    links: table.rows.map((row, position) => ({ row: c.rowNumber(table, position), link: row[index].trim() })).filter((entry) => entry.link !== ""),
     source: `column ${c.show(table.headers[index], 40)}`,
     rowWord: "row",
     empty: table.rows.filter((row) => row[index].trim() === "").length,

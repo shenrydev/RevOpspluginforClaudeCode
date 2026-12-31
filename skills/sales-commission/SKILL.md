@@ -17,7 +17,7 @@ Do not use it to say whether a plan is fair, generous or well designed. It holds
 
 ## What to ask the user for
 
-1. The deals as a CSV file: one row for each closed deal with the rep and the amount. A split percent, a date and a deal name are used if they are there. A clawback is a row with a negative amount.
+1. The deals as a CSV file: one row for each closed deal with the rep and the amount. A split percent is used if it is there. A date and a deal name are accepted and checked but not used in the result. A clawback is a row with a negative amount.
 2. Each rep's name as it is written in the deals file, and each rep's quota.
 3. The on-target commission, for the plan or for each rep, or else the base rate in percent of bookings. Never both.
 4. The tiers: the percent of quota each one starts at and its multiplier of the base rate.
@@ -35,7 +35,7 @@ The script reads the plan from a small JSON file. Write it as a new file, show i
 - `"reps": [{ "name": "Ana Okafor", "quota": 300000 }, { "name": "Ben Castillo", "quota": 300000, "draw": 6000, "draw_type": "recoverable", "balance": 3000 }]`
 - Optional: `"threshold": 40`, `"cap_percent": 200` or `"cap_amount": 50000`, `"period": "quarter"`, `"currency": "USD"`, `"name": "Q3 plan"`
 
-Percents are written as numbers, such as 40 for 40%. Amounts have at most two decimal places. A rep may have an `"on_target_commission"` of their own.
+Percents are written as numbers, such as 40 for 40%. Amounts have at most two decimal places. Tier 1 starts at 0, and its `"from"` may be left out. A rep may have an `"on_target_commission"` of their own.
 
 ## Run it
 
@@ -73,10 +73,12 @@ node "${CLAUDE_SKILL_DIR}/scripts/commission.js" "${CLAUDE_SKILL_DIR}/sample/dea
 
 - "From the tiers" is the commission before the threshold and the cap. "Commission" is after them. "Payout" is after the draw and the balance.
 - "Commission by tier" shows the arithmetic for each band: the bookings in the band, the base rate and the multiplier.
-- The threshold is a cliff. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit.
+- The threshold is a cliff. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit. A rep below the threshold gets zero commission whatever the bookings are, including below zero: the report says there is nothing to pay and nothing carried forward for that rep.
 - A recoverable draw top-up is added to the balance the rep owes. A non-recoverable one is written off. Commission above the draw repays the balance brought forward before it is paid out.
-- A clawback lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance.
-- An amount with more than two decimal places is left out and named, not rounded.
+- A clawback lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance, unless the plan has a threshold and the rep is below it: then commission is zero and nothing is carried.
+- An amount with more than two decimal places is left out and named, not rounded. The places are counted as written, zeros included, so `1.200` is left out too: it may be one thousand two hundred written with a dot. Ask the user what such an amount means. Do not fix it yourself.
+- Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted.
+- A message that a commission is too large to give exactly means a quota, an on-target amount or a deal amount is almost certainly wrong. Ask the user.
 
 ## What to report back
 

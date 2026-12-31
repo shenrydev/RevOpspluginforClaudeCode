@@ -151,7 +151,7 @@ function analyse(table, rules, options) {
     }
     if (found.length === 0) return;
     found.forEach((problem) => totals[problem.key]++);
-    flagged.push({ row: index + 2, name: cell(row, "name"), territory: place, owner, problems: found.map((problem) => problem.text) });
+    flagged.push({ row: c.rowNumber(table, index), name: cell(row, "name"), territory: place, owner, problems: found.map((problem) => problem.text) });
   });
 
   // Most problems first, then file order.

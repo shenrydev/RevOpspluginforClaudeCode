@@ -17,11 +17,21 @@ const DAY = 24 * HOUR;
 // An error whose message is meant for the person at the keyboard.
 class UsageError extends Error {}
 
-// Text from a file is never printed raw. Control characters could move the
-// cursor, recolor the terminal or hide text, so they become spaces.
+// Characters that show nothing: zero width characters, the soft hyphen and
+// the tag characters, which can carry text no person sees.
+const INVISIBLE = /[\u00ad\u200b-\u200d\u2060-\u2064\u{e0000}-\u{e007f}]/gu;
+// Control characters, and the characters that change the direction of the
+// text around them, with the byte order mark.
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g;
+
+// Text from a file or an argument is never printed raw. Control characters
+// could move the cursor, recolor the terminal or hide text, and direction
+// characters could reorder what a person sees, so they become spaces.
+// Characters that show nothing are taken out.
 function show(value, max) {
   const text = String(value === null || value === undefined ? "" : value)
-    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, " ")
+    .replace(INVISIBLE, "")
+    .replace(UNSAFE, " ")
     .trim();
   return max && text.length > max ? text.slice(0, max - 1) + "…" : text;
 }
@@ -111,7 +121,15 @@ function parseTable(file, text) {
   const parsed = csv.parse(text, { maxRows: MAX_ROWS });
   if (!parsed.ok) throw new UsageError(`${show(file, 200)}: ${parsed.message}`);
   if (parsed.truncated) throw new UsageError(`${show(file, 200)} has more than ${count(MAX_ROWS)} rows. Split it and run each part.`);
-  return { headers: parsed.headers, rows: parsed.rows };
+  return { headers: parsed.headers, rows: parsed.rows, rowNumbers: parsed.rowNumbers, headerRow: parsed.headerRow };
+}
+
+// The row of a record in its file, for the record at `index` in table.rows.
+// A table read from a file carries the row of every record, counted the way
+// a spreadsheet program numbers them, blank rows included. A table built by
+// hand has none, and its records count from row 2, the header being row 1.
+function rowNumber(table, index) {
+  return Array.isArray(table.rowNumbers) ? table.rowNumbers[index] : index + 2;
 }
 
 // A header in lower case with punctuation turned into single spaces.
@@ -289,12 +307,13 @@ function table(rows, right, indent) {
 }
 
 // JSON for --json. JSON already escapes the low control characters. This also
-// escapes the remaining ones and the text-direction characters, so the output
-// is safe to print to a terminal.
+// escapes the remaining ones, the text-direction characters and the
+// characters that show nothing, so the output is safe to print to a terminal
+// and holds nothing a person cannot see. A character past U+FFFF is written
+// as its two halves, the way JSON writes it.
 function toJson(value) {
-  return JSON.stringify(value, null, 2).replace(
-    /[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
-    (char) => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
+  return JSON.stringify(value, null, 2).replace(/[\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu, (char) =>
+    Array.from({ length: char.length }, (unused, index) => "\\u" + char.charCodeAt(index).toString(16).padStart(4, "0")).join(""),
   );
 }
 
@@ -407,6 +426,7 @@ module.exports = {
   readInput,
   loadTable,
   parseTable,
+  rowNumber,
   plainHeader,
   findColumn,
   guessColumn,

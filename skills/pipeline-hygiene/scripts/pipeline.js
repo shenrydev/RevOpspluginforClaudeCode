@@ -200,7 +200,7 @@ function analyse(table, options) {
       total.amount += amount;
     });
     flagged.push({
-      row: index + 2,
+      row: c.rowNumber(table, index),
       name: cell(row, "name"),
       stage: cell(row, "stage"),
       owner: cell(row, "owner"),

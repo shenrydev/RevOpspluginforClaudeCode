@@ -178,9 +178,14 @@ function createHandler(options) {
 
 // One reply as one line of text. JSON already escapes the low control
 // characters and line breaks. This also escapes the remaining control and
-// text-direction characters, so a reply is safe to print in a log.
+// text-direction characters and the characters that show nothing, so a
+// reply is safe to print in a log and holds nothing a person cannot see.
+// A character past U+FFFF is written as its two halves, the way JSON
+// writes it.
 function serialize(reply) {
-  return JSON.stringify(reply).replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g, (char) => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
+  return JSON.stringify(reply).replace(/[\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu, (char) =>
+    Array.from({ length: char.length }, (unused, index) => "\\u" + char.charCodeAt(index).toString(16).padStart(4, "0")).join(""),
+  );
 }
 
 module.exports = {

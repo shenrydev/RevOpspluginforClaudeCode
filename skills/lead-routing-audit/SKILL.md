@@ -94,7 +94,7 @@ Read the "Columns used" line before anything else.
 - "Territory against the rules" counts only leads whose owner is in the rules and whose territory cell is filled in. The lines under it say what was left out, and name any territory that no owner in the rules covers.
 - "Time from created to assigned" uses leads with both times. Dates are read as written, with no time zone change. A date with no time of day is read as midnight.
 - "No owner, created 7 days ago" counts days from the `--today` date.
-- Row numbers match the spreadsheet when the file has no blank rows: the header is row 1.
+- Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted, with the header on row 1 unless blank rows come before it.
 
 ## What to report back
 

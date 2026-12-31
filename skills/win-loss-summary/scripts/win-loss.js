@@ -236,7 +236,7 @@ function analyse(table, options) {
       else if (c.dayNumber(created) > c.dayNumber(close)) cycleLeftOut.createdAfterClose++;
       else cycleDays = c.dayNumber(close) - c.dayNumber(created);
     }
-    const deal = { row: index + 2, outcome, amount, cycleDays, reason: cell(row, "lossReason") || "(no reason given)", group: byColumn === -1 ? null : row[byColumn].trim() || "(empty)", cells: row };
+    const deal = { row: c.rowNumber(table, index), outcome, amount, cycleDays, reason: cell(row, "lossReason") || "(no reason given)", group: byColumn === -1 ? null : row[byColumn].trim() || "(empty)", cells: row };
     counted.push(deal);
   });
 

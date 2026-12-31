@@ -272,7 +272,7 @@ function analyse(table, options) {
     }
     const written = cell(row, "category");
     const category = written === "" ? NONE.key : categories.get(plain(written)) || OTHER.key;
-    deals.push({ row: index + 2, cells: row, amount, probability, written, category, stage: cell(row, "stage") });
+    deals.push({ row: c.rowNumber(table, index), cells: row, amount, probability, written, category, stage: cell(row, "stage") });
   });
 
   // A column written as 0.6 and not 60 is a share of 1. Read it as a percentage.

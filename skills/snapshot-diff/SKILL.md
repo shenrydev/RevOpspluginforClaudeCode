@@ -35,7 +35,7 @@ The two use the same comparison, so the same two files give the same answer. On 
 
 Useful options:
 
-- `--id 'Account ID'` names the record ID column by its header or its position. `--before-id` names it in the older file when the header differs there.
+- `--id 'Account ID'` names the record ID column by its header or its position. `--before-id` names it in the older file when the header differs there. Without it, the older file's ID column is the one with the same header text. Neither option takes `none`.
 - `--ignore 'Last Modified'` leaves a column out of the comparison. Repeat it for more columns.
 - `--out differences.csv` saves one row for each added record, each removed record and each changed cell, whole.
 - `--limit 50` lists more records of each kind. The default is 10. `--help` lists everything.
@@ -50,7 +50,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/diff.js" "${CLAUDE_SKILL_DIR}/sample/after.csv
 ## Check the setup lines first
 
 - "Columns used" shows the record ID column. If it is a name or anything that can change, ask the user for the real ID column and run again.
-- "Compared" lists the columns that are in both files. A column in only one file is listed apart and is not compared.
+- "Compared" lists the columns that are in both files. A column in only one file is listed apart and is not compared. When the two ID columns have different headers, a column with the header of the other file's ID column is listed as not compared, with that reason.
 - "Rows with no ID" and "Rows that repeat an ID" are left out. If there are many, the ID column is probably wrong.
 - If almost every record is added and removed, the two files do not share IDs. Say so and ask.
 
@@ -58,7 +58,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/diff.js" "${CLAUDE_SKILL_DIR}/sample/after.csv
 
 - "Added" is in the newer file only. "Removed" is in the older file only. "Changed" is in both, with at least one compared cell that differs.
 - "Changes by column" counts the records that changed in each column. A column that changed on every record is often a date stamp to leave out with `--ignore`.
-- Each changed record lists its cells as they were and as they are, with its row in each file.
+- Each changed record lists its cells as they were and as they are, with its row in each file. Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted.
+- A cell is shown up to 40 characters. When the two sides are shown the same, the line also says where they first differ, or that they differ only in spacing or in characters that do not show. Pass that on as it is.
 - Cells are compared as text with the spaces around them taken off. "31000" and "31,000" count as a change. Say so when a change looks like formatting only.
 - The lists are capped. The line that starts "Capped" says how many more there are. The saved file has them all.
 

@@ -107,7 +107,7 @@ function openRoot(folder, limits) {
     const parsed = csv.parse(text, { maxRows });
     if (!parsed.ok) throw new UsageError(`${shown}: ${parsed.message}`);
     if (parsed.truncated) throw new UsageError(`${shown} has more than ${count(maxRows)} rows. Split it and run each part.`);
-    return { headers: parsed.headers, rows: parsed.rows, delimiter: parsed.delimiter };
+    return { headers: parsed.headers, rows: parsed.rows, rowNumbers: parsed.rowNumbers, headerRow: parsed.headerRow, delimiter: parsed.delimiter };
   }
 
   // Reads a data file inside the root into { name, shown, headers, rows }.

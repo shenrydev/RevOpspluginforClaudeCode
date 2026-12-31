@@ -182,7 +182,7 @@ function analyse(table, options) {
   let dateOnly = 0;
 
   table.rows.forEach((row, index) => {
-    const lead = { row: index + 2, cells: row, created: null, minutes: null };
+    const lead = { row: c.rowNumber(table, index), cells: row, created: null, minutes: null };
     let problem = null;
     if (createdColumn !== -1) {
       const text = row[createdColumn].trim();
@@ -287,7 +287,7 @@ function body(file, options, session) {
 
   if (options.out !== undefined) {
     const rows = [["Row"].concat(headers, ["Response minutes", "Status"])];
-    table.rows.forEach((row, index) => rows.push([index + 2].concat(row, [result.statuses[index].minutes, result.statuses[index].status])));
+    table.rows.forEach((row, index) => rows.push([c.rowNumber(table, index)].concat(row, [result.statuses[index].minutes, result.statuses[index].status])));
     c.saveCsv(options.out, rows, session, options);
   }
 

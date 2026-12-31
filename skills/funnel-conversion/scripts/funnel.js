@@ -230,7 +230,7 @@ function analyse(table, options) {
         else lostDetail.stageNotKnown++;
       }
     }
-    placed.push({ row: index + 2, status: outcome === null ? "open" : outcome, furthest, cells: row });
+    placed.push({ row: c.rowNumber(table, index), status: outcome === null ? "open" : outcome, furthest, cells: row });
   });
 
   const steps = order.concat(["Won"]).map((stage) => ({ stage, reached: 0, open: 0, lost: 0, movedOn: null, rateToNext: null, smallSample: false }));

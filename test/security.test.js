@@ -250,8 +250,8 @@ test("every copied file matches the recorded SHA-256, and nothing copied is unli
   assert.equal(all.filter((file) => /^skills\/[^/]+\/(scripts|sample)\//.test(file) && !copied.includes(file)).length, 1);
   // The engine shared with the other duplicate tools is the same file as before.
   assert.equal(upstream.files["server/lib/match.js"], "4322a6b5946f3dcd32ba38e8a9a6a0c22cad2eec1c435d824bde3838ec3d54cd");
-  assert.deepEqual([upstream.sources.server.version, upstream.sources.server.commit], ["0.7.0", "9766d5ef0eed6f0e9409d564f7b6f3ed1c0ef126"]);
-  assert.deepEqual([upstream.sources.skills.version, upstream.sources.skills.commit], ["0.7.0", "7de559bdfb14d02facecb5b372c105509daa84e4"]);
+  assert.deepEqual([upstream.sources.server.version, upstream.sources.server.commit], ["0.7.0", "25742ebdf3a60013ae90422c02533bb9a9e6fa64"]);
+  assert.deepEqual([upstream.sources.skills.version, upstream.sources.skills.commit], ["0.7.0", "e0e9634333be22279b6a323b39a9ed284b73d897"]);
   assert.match(upstream.sources.sample.copied, /holds the sixteen server samples under the same names/);
   copied.forEach((file) => {
     const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));

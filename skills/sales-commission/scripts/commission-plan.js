@@ -24,8 +24,10 @@
 //               and pays the base rate x its multiplier.
 //   marginal    each band of bookings is paid at its own tier's rate.
 //   retroactive the highest tier reached pays on all bookings.
-//   threshold   below it, commission is zero. At or above it, commission
-//               is paid on all bookings from the first unit. It is a cliff.
+//   threshold   below it, commission is zero, whatever the bookings are,
+//               also when they are below zero: nothing is paid and nothing
+//               is carried forward. At or above it, commission is paid on
+//               all bookings from the first unit. It is a cliff.
 //   cap         commission from the tiers is cut to the cap.
 //   draw        the rep is paid the larger of commission and the draw. A
 //               recoverable top-up is added to the balance the rep owes. A
@@ -111,14 +113,17 @@ function divRound(n, d) {
 // Plain digits with an optional decimal part, and optional commas between
 // the thousands, as a whole number of 10^-places. More decimal places than
 // `places` is refused, not rounded, so nothing given is changed without a
-// word. Returns { value } or { bad }, where bad is "number", "fine" or "large".
+// word. The places are counted in the text as it is written, zeros at the
+// end included: "1.200" may be one thousand two hundred written with a dot,
+// so it is not read as 1.20.
+// Returns { value } or { bad }, where bad is "number", "fine" or "large".
 function scaled(text, places) {
   let body = text;
   if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(body)) body = body.replace(/,/g, "");
   if (!/^(\d+(\.\d*)?|\.\d+)$/.test(body)) return { bad: "number" };
   const cut = body.indexOf(".");
   const whole = (cut === -1 ? body : body.slice(0, cut)).replace(/^0+(?=\d)/, "");
-  const rest = (cut === -1 ? "" : body.slice(cut + 1)).replace(/0+$/, "");
+  const rest = cut === -1 ? "" : body.slice(cut + 1);
   if (rest.length > places) return { bad: "fine" };
   if (whole.length > 15) return { bad: "large" };
   return { value: BigInt((whole === "" ? "0" : whole) + rest.padEnd(places, "0")) };
@@ -213,15 +218,22 @@ function plural(value, one, many) {
 }
 
 // Cents, hundredths of a percent and ten thousandths as plain numbers for
-// the structured result. Every amount here is far inside what a number holds.
+// the structured result. A whole number past SAFE cannot be held exactly as
+// a plain number, so a figure that large is refused, never rounded.
+const SAFE = 9007199254740991n;
+
+function plain(value) {
+  if (value > SAFE || value < -SAFE) throw new PlanError("A figure in the result is too large to give exactly. Check the quota, the on-target commission and the deal amounts.");
+  return Number(value);
+}
 function units(cents) {
-  return cents === null ? null : Number(cents) / 100;
+  return cents === null ? null : plain(cents) / 100;
 }
 function hundredths(value) {
-  return value === null ? null : Number(value) / 100;
+  return value === null ? null : plain(value) / 100;
 }
 function tenThousandths(value) {
-  return value === null ? null : Number(value) / 10000;
+  return value === null ? null : plain(value) / 10000;
 }
 
 // Lines up rows of text in columns. right: positions to align right.
@@ -233,8 +245,9 @@ function table(rows, right) {
 
 // Characters that show nothing or change the direction of the text around
 // them are taken out of a name, and control characters become spaces, so a
-// name is one clean line and cannot hide text or start a new line.
-const HIDDEN = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
+// name is one clean line and cannot hide text or start a new line. The tag
+// characters, U+E0000 to U+E007F, show nothing and are taken out too.
+const HIDDEN = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e007f}]/gu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
 
 function cleanName(value, most) {
@@ -403,7 +416,9 @@ function dealRow(row, rep, amount, share, date, deal) {
 // Reads the deals from a table: { headers, rows }, each row a list of cells.
 // columns: the position of each column by key, -1 for none. rep and amount
 // are needed. A row that cannot be used is left out and named by its row
-// in the file, the header being row 1, with a fixed reason.
+// in the file, with a fixed reason. data.rowNumbers, when the reader gives
+// it, holds the row of each record in the file, blank rows counted. Without
+// it the header is row 1 and the records count from row 2.
 function dealsFromTable(data, columns) {
   const picked = {};
   COLUMNS.forEach((column) => {
@@ -428,7 +443,7 @@ function dealsFromTable(data, columns) {
   };
   const cell = (row, key) => (picked[key] === -1 || picked[key] >= row.length ? "" : row[picked[key]]);
   data.rows.forEach((row, index) => {
-    const line = index + 2;
+    const line = Array.isArray(data.rowNumbers) ? data.rowNumbers[index] : index + 2;
     const leave = (reason) => out.leftOut.push({ row: line, reason: REASONS[reason] });
     const rep = cleanName(cell(row, "rep"));
     if (rep === "") return leave("rep");
@@ -582,6 +597,10 @@ function calculate(plan, deals) {
     rep.commission = rep.earned.commission;
     rep.settled = settle(rep.commission, rep.draw, rep.drawType, rep.opening);
     rep.payout = rep.settled.payout;
+    // A commission or a payout past SAFE cents cannot be given exactly as a
+    // plain number, so the plan and the deals are refused, not rounded.
+    const figures = [rep.earned.tierTotal, rep.commission, rep.payout, rep.settled.closing].concat(rep.earned.bands.map((item) => item.commission));
+    if (figures.some((value) => value > SAFE || value < -SAFE)) throw new PlanError(`The commission of ${rep.name} is too large to give exactly. It passes ${decimal(SAFE, 2, true)}. Check the quota, the on-target commission and the deal amounts.`);
   });
   const totals = {
     reps: reps.length,
@@ -600,6 +619,7 @@ function calculate(plan, deals) {
     closing: sum((rep) => rep.settled.closing),
     payout: sum((rep) => rep.payout),
   };
+  if ([totals.tierTotal, totals.commission, totals.payout, totals.closing, totals.notPaid].some((value) => value > SAFE || value < -SAFE)) throw new PlanError(`The commission of the team is too large to give exactly. It passes ${decimal(SAFE, 2, true)}. Check the quotas, the on-target commission and the deal amounts.`);
   return { plan, deals, reps, totals, notInPlan };
 }
 
@@ -641,7 +661,10 @@ function report(result, limit) {
   });
   out(plan.threshold > 0n ? `Threshold: below ${percent(plan.threshold)} of quota nothing is paid. At ${percent(plan.threshold)} or above, commission is paid on all bookings, from the first unit.` : "Threshold: none.");
   out(plan.cap === null ? "Cap: none." : plan.cap.type === "amount" ? `Cap: commission from the tiers is capped at ${M(plan.cap.value)} for each rep.` : `Cap: commission from the tiers is capped at ${percent(plan.cap.value)} of target commission.`);
-  out("Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes.");
+  out(
+    "Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes." +
+      (plan.threshold > 0n ? " A rep below the threshold gets zero commission whatever the bookings are, including below zero, so that rep is paid no commission and no commission below zero is carried forward." : ""),
+  );
   out(`Rounding: ${ROUNDING}`);
   out(NOTE);
 
@@ -663,6 +686,9 @@ function report(result, limit) {
   // One row for each rep, with every rule that changed a number named.
   const changed = (rep) => {
     const earned = rep.earned;
+    // Below the threshold with bookings below zero there is nothing to pay
+    // and nothing to charge, so the line says that and names no amount.
+    if (earned.below && earned.tierTotal < 0n) return `Below the ${percent(plan.threshold)} threshold: nothing to pay and nothing carried forward`;
     if (earned.below) return `Below the ${percent(plan.threshold)} threshold: ${M(earned.tierTotal)} not paid`;
     if (earned.cut > 0n) return `Capped at ${M(earned.capAt)}: ${M(earned.cut)} taken off`;
     return "None";
@@ -701,7 +727,8 @@ function report(result, limit) {
     const bandRows = [["Rep", "Tier and band", "Bookings in the band", "Rate", "Arithmetic", "Commission"]];
     reps.slice(0, most).forEach((rep) => {
       rep.earned.bands.forEach((item) => bandRows.push([rep.name, bandLabel(item), M(item.amount), about(rateOf(rep, item.mult)), arithmetic(rep, item), M(item.commission)]));
-      if (rep.earned.below) bandRows.push([rep.name, "Below the threshold", "", "", `${share(rep.bookings, rep.quota).text} is below ${percent(plan.threshold)}, so nothing is paid`, M(-rep.earned.tierTotal)]);
+      if (rep.earned.below && rep.earned.tierTotal < 0n) bandRows.push([rep.name, "Below the threshold", "", "", `${share(rep.bookings, rep.quota).text} is below ${percent(plan.threshold)}, so the ${M(rep.earned.tierTotal)} from the tiers is not charged: nothing is paid and nothing is carried forward`, ""]);
+      else if (rep.earned.below) bandRows.push([rep.name, "Below the threshold", "", "", `${share(rep.bookings, rep.quota).text} is below ${percent(plan.threshold)}, so nothing is paid`, M(-rep.earned.tierTotal)]);
       if (rep.earned.cut > 0n) bandRows.push([rep.name, "Cap", "", "", `Commission is capped at ${M(rep.earned.capAt)}`, M(-rep.earned.cut)]);
     });
     table(bandRows, [2, 5]).forEach(out);
@@ -731,7 +758,7 @@ function report(result, limit) {
   if (notInPlan.rows > 0) {
     out(`For a rep who is not in the plan: ${plural(notInPlan.rows, "deal row", "deal rows")}, ${M(notInPlan.total)} of credit. They pay nothing here. ${notInPlan.names.length === 1 ? "Name" : "Names"}: ${names.join(", ")}${notInPlan.names.length > names.length ? `, and ${count(notInPlan.names.length - names.length)} more` : ""}.`);
   }
-  if (deals.datesNotKept > 0) out(`Dates not kept: ${count(deals.datesNotKept)}. A date is shown and never used in the math, so those rows are still counted.`);
+  if (deals.datesNotKept > 0) out(`Dates not kept: ${count(deals.datesNotKept)}. A date is accepted and checked but not used in the result, so those rows are still counted.`);
 
   const data = {
     answer: said,

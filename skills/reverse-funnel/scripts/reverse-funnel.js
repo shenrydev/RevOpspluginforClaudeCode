@@ -258,7 +258,7 @@ function analyse(table, options) {
       flag = past && early ? "both" : past ? "past" : early ? "before start" : null;
     }
     return {
-      row: index + 2,
+      row: c.rowNumber(table, index),
       name,
       rate: index < steps ? rates[index].value : null,
       days: index < steps ? days[index] : null,

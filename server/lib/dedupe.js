@@ -232,7 +232,7 @@ function report(shown, table, result, limit) {
 
   const groups = result.groups.slice(0, limit).map((group, index) => {
     const reasons = group.reasons.slice(0, REASON_CAP).map((reason) => ({ signal: reason.label, value: c.show(reason.value, 80), records: reason.count }));
-    const members = group.members.slice(0, MEMBER_CAP).map((member) => ({ row: member + 2, label: rowLabel(table.rows[member], result.mapping, result.used) }));
+    const members = group.members.slice(0, MEMBER_CAP).map((member) => ({ row: c.rowNumber(table, member), label: rowLabel(table.rows[member], result.mapping, result.used) }));
     out("");
     out(`Group ${index + 1}. ${group.confidence === "strong" ? "Strong match" : "Needs review"}. ${c.plural(group.members.length, "record", "records")}`);
     out(`  Why: ${reasons.map((reason) => `${reason.signal}: ${reason.value}`).join("; ")}${group.reasons.length > reasons.length ? `; and ${c.count(group.reasons.length - reasons.length)} more` : ""}`);
@@ -288,13 +288,21 @@ const VALUE_NAMES = {
 // Explains one record of a result from analyse: the cleaned values it is
 // matched on, the group it is in, the rows it shares a value with, and
 // whether each tie is strong by itself.
-// row: the record's row in the file. Row 1 holds the headers.
+// row: the record's row in the file, blank rows counted. With no blank row
+// before it, row 1 holds the headers.
 function explain(table, result, row) {
   const rows = table.rows;
   if (rows.length === 0) throw new c.UsageError("The file has no records.");
-  const index = row - 2;
-  if (!(index >= 0 && index < rows.length)) {
-    throw new c.UsageError(`row: there is no row ${c.count(row)}. Row 1 holds the column names, and the records are on rows 2 to ${c.count(rows.length + 1)}.`);
+  // The record on that row. A table read from a file carries the row of
+  // every record, and a blank row holds no record.
+  const index = c.recordAt(table, row);
+  if (index === -1) {
+    const headerRow = Number.isInteger(table.headerRow) ? table.headerRow : 1;
+    const first = c.rowNumber(table, 0);
+    const last = c.rowNumber(table, rows.length - 1);
+    const where = `Row ${c.count(headerRow)} holds the column names, and the records are on rows ${c.count(first)} to ${c.count(last)}.`;
+    if (row > first && row < last) throw new c.UsageError(`row: row ${c.count(row)} is a blank row, so there is no record on it. ${where}`);
+    throw new c.UsageError(`row: there is no row ${c.count(row)}. ${where}`);
   }
   const ignored = result.ignored;
   // The engine is asked without counting, so explaining changes no totals.
@@ -383,12 +391,12 @@ function reportExplain(shown, table, result, found) {
 
   const group = found.group;
   const shownTies = found.ties.slice(0, TIE_CAP).map((tie) => ({
-    row: tie.member + 2,
+    row: c.rowNumber(table, tie.member),
     label: label(tie.member),
     strong: tie.strong,
     matches: tie.matches.map((item) => ({ signal: item.label, value: c.show(item.value, 80) })),
   }));
-  const rowList = (members) => members.slice(0, ROW_LIST_CAP).map((member) => member + 2).join(", ") + (members.length > ROW_LIST_CAP ? ` and ${c.count(members.length - ROW_LIST_CAP)} more` : "");
+  const rowList = (members) => members.slice(0, ROW_LIST_CAP).map((member) => c.rowNumber(table, member)).join(", ") + (members.length > ROW_LIST_CAP ? ` and ${c.count(members.length - ROW_LIST_CAP)} more` : "");
   if (!group) {
     out("This row is in no duplicate group. None of its values links it to another row.");
   } else {
@@ -419,13 +427,13 @@ function reportExplain(shown, table, result, found) {
           group: found.groupNumber,
           confidence: group.confidence,
           records: group.members.length,
-          rows: group.members.slice(0, ROW_LIST_CAP).map((member) => member + 2),
+          rows: group.members.slice(0, ROW_LIST_CAP).map((member) => c.rowNumber(table, member)),
           rowsNotShown: Math.max(0, group.members.length - ROW_LIST_CAP),
         }
       : null,
     ties: shownTies,
     tiesNotShown: found.ties.length - shownTies.length,
-    rowsNotTiedDirectly: found.notTiedDirectly.slice(0, ROW_LIST_CAP).map((member) => member + 2),
+    rowsNotTiedDirectly: found.notTiedDirectly.slice(0, ROW_LIST_CAP).map((member) => c.rowNumber(table, member)),
   };
   if (result.ignoreValues) data.ignoreValues = result.ignoreValues;
   return { lines, data };

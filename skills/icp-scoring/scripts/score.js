@@ -212,7 +212,7 @@ function scoreTable(table, rubric) {
       score += rule.points;
       reasons.push(rule.reason);
     });
-    return { row: position + 2, score, tier: tierFor(score, rubric.tiers), reasons, cells: row };
+    return { row: c.rowNumber(table, position), score, tier: tierFor(score, rubric.tiers), reasons, cells: row };
   });
   const tierNames = rubric.tiers.map((tier) => tier.name);
   if (accounts.some((account) => account.tier === "No tier")) tierNames.push("No tier");

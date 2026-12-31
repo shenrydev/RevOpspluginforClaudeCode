@@ -69,7 +69,7 @@ Read the lines at the top of the output before anything else.
 - The amount flagged is the amount on deals with a record problem. It is not an estimate of what will slip or be lost.
 - "Could not read" counts cells with a date, amount or probability the script was not sure of. Those cells were skipped, not guessed.
 - In the owner table each cell is the amount, then the number of deals in brackets.
-- Row numbers match the spreadsheet when the file has no blank rows: the header is row 1.
+- Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted, with the header on row 1 unless blank rows come before it.
 
 ## What to report back
 

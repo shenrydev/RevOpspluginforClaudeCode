@@ -11,14 +11,20 @@ const DAY = 24 * HOUR;
 // Anything else that is thrown is reported without its message.
 class UsageError extends Error {}
 
+// Control characters, and the characters that change the direction of the
+// text around them, with the byte order mark.
 const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g;
+// Characters that show nothing: zero width characters, the soft hyphen and
+// the tag characters, which can carry text no person sees.
+const INVISIBLE = /[\u00ad\u200b-\u200d\u2060-\u2064\u{e0000}-\u{e007f}]/gu;
 
 // Text from a file or an argument never goes into a result raw. Control
 // characters could move a cursor, recolor a terminal or hide text, and
 // text-direction characters could reorder what a person sees, so they
-// become spaces.
+// become spaces. Characters that show nothing are taken out.
 function show(value, max) {
   const text = String(value === null || value === undefined ? "" : value)
+    .replace(INVISIBLE, "")
     .replace(UNSAFE, " ")
     .trim();
   return max && text.length > max ? text.slice(0, max - 1) + "…" : text;
@@ -27,7 +33,7 @@ function show(value, max) {
 // The same cleaning for one line of a text result. Leading spaces are kept,
 // because they line up the columns.
 function cleanLine(value) {
-  return String(value).replace(UNSAFE, " ").trimEnd();
+  return String(value).replace(INVISIBLE, "").replace(UNSAFE, " ").trimEnd();
 }
 
 // The same cleaning for a whole result object. Every string in it is cleaned
@@ -44,6 +50,21 @@ function cleanDeep(value, max) {
   }
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   return value === undefined ? null : value;
+}
+
+// The row of a record in its file, for the record at `index` in table.rows.
+// A table read from a file carries the row of every record, counted the way
+// a spreadsheet program numbers them, blank rows included. A table built by
+// hand has none, and its records count from row 2, the header being row 1.
+function rowNumber(table, index) {
+  return Array.isArray(table.rowNumbers) ? table.rowNumbers[index] : index + 2;
+}
+
+// The other way round: where in table.rows the record on a row of the file
+// is, or -1 when that row holds no record.
+function recordAt(table, row) {
+  if (Array.isArray(table.rowNumbers)) return table.rowNumbers.indexOf(row);
+  return Number.isInteger(row) && row >= 2 && row <= table.rows.length + 1 ? row - 2 : -1;
 }
 
 // A header in lower case with punctuation turned into single spaces.
@@ -235,6 +256,8 @@ module.exports = {
   show,
   cleanLine,
   cleanDeep,
+  rowNumber,
+  recordAt,
   plainHeader,
   findColumn,
   guessColumn,

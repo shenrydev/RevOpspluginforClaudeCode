@@ -105,19 +105,19 @@ function analyse(table, options) {
       if (value.length <= MAX_PLACEHOLDER && placeholderSet.has(value.toLowerCase())) {
         column.placeholders++;
         clean = false;
-        example(column, rowIndex + 2, value, "placeholder");
+        example(column, c.rowNumber(table, rowIndex), value, "placeholder");
       } else if (column.kind === "email" && !isEmail(value)) {
         column.invalid++;
         clean = false;
-        example(column, rowIndex + 2, value, "not an email address");
+        example(column, c.rowNumber(table, rowIndex), value, "not an email address");
       } else if (column.kind === "phone" && !isPhone(value)) {
         column.invalid++;
         clean = false;
-        example(column, rowIndex + 2, value, "not a phone number");
+        example(column, c.rowNumber(table, rowIndex), value, "not a phone number");
       }
       if (raw.length !== value.length) {
         column.padded++;
-        if (clean) example(column, rowIndex + 2, value, "spaces around the value");
+        if (clean) example(column, c.rowNumber(table, rowIndex), value, "spaces around the value");
         clean = false;
       }
       if (clean) column.clean++;

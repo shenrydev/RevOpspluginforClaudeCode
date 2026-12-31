@@ -22,8 +22,14 @@
 //   left out  a row with no renewal day, one that cannot be read, one
 //             before the as-of day and one after the window. Each kind is
 //             counted on its own line.
-//   amounts   are added up in whole cents. A row with no amount, or one
-//             that cannot be read, is still counted, with no amount.
+//   amounts   are added up in whole cents, read from the text and never
+//             rounded. A row with no amount, or one that cannot be read, is
+//             still counted, with no amount. An amount with more than two
+//             decimal places is one that cannot be read.
+//   rows      a row is named by its row in the file. A table read from a
+//             file carries the row of each record in rowNumbers, blank rows
+//             counted. Without it the header is row 1 and the records count
+//             from row 2.
 "use strict";
 
 const DEFAULT_MONTHS = 12;
@@ -113,7 +119,9 @@ function readDay(value, dayFirst) {
 }
 
 // Reads an amount such as "1,250", "$40,000.50" or "-3" as whole cents.
-// Returns null for anything else.
+// Returns null for anything else. The cents are taken from the digits as
+// they are written, so nothing is rounded: an amount with more than two
+// decimal places, such as "1.005" or "1.000", is not read.
 function readCents(value) {
   const whole = String(value === null || value === undefined ? "" : value).trim();
   if (whole.length > 40) return null;
@@ -122,9 +130,17 @@ function readCents(value) {
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) digits = text.replace(/,/g, "");
   else if (/^-?\d+(\.\d+)?$/.test(text)) digits = text;
   if (digits === null) return null;
-  const cents = Math.round(Number(digits) * 100);
+  const negative = digits.charAt(0) === "-";
+  const body = negative ? digits.slice(1) : digits;
+  const cut = body.indexOf(".");
+  const units = (cut === -1 ? body : body.slice(0, cut)).replace(/^0+(?=\d)/, "");
+  const rest = cut === -1 ? "" : body.slice(cut + 1);
+  if (rest.length > 2) return null;
   // An amount past a million million is not read, so a sum stays exact.
-  return Number.isSafeInteger(cents) && Math.abs(cents) <= MAX_CENTS ? cents : null;
+  if (units.length > 13) return null;
+  const cents = Number(units) * 100 + Number(rest.padEnd(2, "0"));
+  if (cents > MAX_CENTS) return null;
+  return negative && cents !== 0 ? -cents : cents;
 }
 
 // ---- Words ----
@@ -152,9 +168,12 @@ function amountText(cents) {
 const amountOf = (cents) => cents / 100;
 
 // Text from a file is never put into a result raw. Control characters and
-// text-direction characters become spaces, and a long cell is cut.
+// text-direction characters become spaces, characters that show nothing
+// (zero width characters, the soft hyphen and the tag characters) are taken
+// out, and a long cell is cut.
 function show(value, max) {
   const text = String(value === null || value === undefined ? "" : value)
+    .replace(/[\u00ad\u200b-\u200d\u2060-\u2064\u{e0000}-\u{e007f}]/gu, "")
     .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g, " ")
     .trim();
   return max && text.length > max ? text.slice(0, max - 1) + "\u2026" : text;
@@ -227,7 +246,7 @@ function calendar(data, options) {
     every: [],
   };
   data.rows.forEach((row, index) => {
-    const line = index + 2;
+    const line = Array.isArray(data.rowNumbers) ? data.rowNumbers[index] : index + 2;
     const account = cell(row, "account");
     const written = cell(row, "renewal");
     const amountCell = cell(row, "amount");

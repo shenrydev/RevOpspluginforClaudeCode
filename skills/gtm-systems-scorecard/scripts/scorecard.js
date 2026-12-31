@@ -210,13 +210,13 @@ function readAnswers(table, options) {
   let matched = 0;
   table.rows.forEach((row, index) => {
     const id = row[columns.question].trim().toLowerCase();
-    if (!position.has(id)) return void notQuestions.push({ row: index + 2, value: row[columns.question].trim() });
+    if (!position.has(id)) return void notQuestions.push({ row: c.rowNumber(table, index), value: row[columns.question].trim() });
     const at = position.get(id);
     if (rowOf[at] !== null) return void repeated++;
     matched++;
     rowOf[at] = index;
     const answer = readAnswer(row[columns.answer]);
-    if (answer === undefined) notRead.push({ row: index + 2, question: QUESTIONS[at].id, value: row[columns.answer].trim() });
+    if (answer === undefined) notRead.push({ row: c.rowNumber(table, index), question: QUESTIONS[at].id, value: row[columns.answer].trim() });
     else answers[at] = answer;
   });
   if (matched === 0) {
@@ -293,7 +293,7 @@ function body(file, options, session) {
     result.gaps.forEach((gap) => {
       const row = table.rows[read.rowOf[gap.index]];
       const tool = toolOf(gap.question);
-      rows.push([read.rowOf[gap.index] + 2].concat(row, [gap.rank, gap.when, gap.area.name, gap.question.text, answerText(gap.question, gap.answer), gap.question.good, gap.question.step, tool ? tool.url : ""]));
+      rows.push([c.rowNumber(table, read.rowOf[gap.index])].concat(row, [gap.rank, gap.when, gap.area.name, gap.question.text, answerText(gap.question, gap.answer), gap.question.good, gap.question.step, tool ? tool.url : ""]));
     });
     c.saveCsv(options.out, rows, session, options);
   }

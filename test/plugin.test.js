@@ -506,3 +506,45 @@ test("every skill that runs a command, and the agent, says how a value taken fro
   Object.keys(h.SCRIPTS).forEach((name) => h.codeBlocks(h.read(`skills/${name}/SKILL.md`)).forEach((block) => assert.doesNotMatch(block.split("${CLAUDE_SKILL_DIR}").join(""), /[`$]/, `${name}: ${block}`)));
   assert.ok(h.read("SECURITY.md").includes("in single quotes, and to stop and ask you when it holds a single quote, a backtick or a dollar sign"));
 });
+
+// The plugin's documents after the fixes of the 0.7.0 review upstream. The two
+// upstream tests of the same kind read that project's own documents, which are
+// not copied, so the plugin's are held here.
+test("the documents say how rows are numbered, what happens to an amount with too many decimal places, and what a comparison shows", () => {
+  const skill = (name) => h.read(`skills/${name}/SKILL.md`);
+  ["forecast-check", "lead-routing-audit", "pipeline-hygiene", "utm-audit"].forEach((name) => {
+    assert.doesNotMatch(skill(name), /Row numbers match the spreadsheet when the file has no blank rows/, name);
+    assert.match(skill(name), /blank rows counted, with the header on row 1 unless blank rows come before it/, name);
+  });
+  ["renewal-calendar", "sales-commission", "snapshot-diff"].forEach((name) => assert.match(skill(name), /Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted\./, name));
+  assert.match(skill("crm-dedupe"), /the first record is row 2, unless the file has blank rows: they are counted, as a spreadsheet program counts them\./);
+  const commission = skill("sales-commission");
+  assert.match(commission, /below the threshold gets zero commission whatever the bookings are, including below zero/);
+  assert.doesNotMatch(commission, /A split percent, a date and a deal name are used/);
+  assert.match(commission, /date and a deal name are accepted and checked but not used in the result/);
+  assert.match(commission, /zeros included, so `1\.200` is left out too/);
+  assert.match(commission, /Tier 1 starts at 0, and its `"from"` may be left out\./);
+  assert.match(commission, /too large to give exactly/);
+  assert.match(skill("renewal-calendar"), /more than two decimal places is never rounded/);
+  const diff = skill("snapshot-diff");
+  assert.match(diff, /the line also says where they first differ/);
+  assert.match(diff, /listed as not compared, with that reason/);
+  assert.match(diff, /the older file's ID column is the one with the same header text/);
+  assert.match(readme, /An amount with more than two decimal places is not rounded/);
+  const security = h.read("SECURITY.md");
+  ["zero width characters", "tag characters", "semicolon"].forEach((phrase) => assert.ok(security.includes(phrase), phrase));
+  const fixed = h.read("CHANGELOG.md").split("\n## 0.6.0\n")[1].split("\n## ")[0].split("\n### Fixed\n")[1];
+  assert.match(fixed, /SHA-256 of the 75 copied files that changed, out of 150/);
+  assert.equal(pkg.version, "0.6.0");
+});
+
+test("SECURITY.md gives one count of the doctor's file system calls, and it is the count in the code", () => {
+  const security = h.read("SECURITY.md");
+  const code = h.read("skills/doctor/scripts/doctor.js");
+  const calls = (code.match(/\bfs\.[A-Za-z]+/g) || []).sort();
+  assert.deepEqual(calls, ["fs.readFileSync", "fs.readFileSync", "fs.readdirSync", "fs.readdirSync"]);
+  assert.match(security, /Its file system calls are two read calls, `readdirSync` and `readFileSync`\. Each is used in two places, so a search finds four calls\./);
+  assert.match(security, /There are four calls, two of `readdirSync` and two of `readFileSync`, and each one reads\./);
+  assert.match(security, /The doctor uses two file system calls, `readdirSync` and `readFileSync`, each in two places\. Both read, and it has no call that writes\./);
+  assert.doesNotMatch(security, /There are four calls, and each one reads\.|has two file system calls, both reads/);
+});

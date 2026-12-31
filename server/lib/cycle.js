@@ -145,7 +145,7 @@ function analyse(table, options) {
     const days = c.dayNumber(closed) - c.dayNumber(created);
     if (days < 0) {
       before[result]++;
-      before.rows.push(index + 2);
+      before.rows.push(c.rowNumber(table, index));
       return;
     }
     overall[result].push(days);

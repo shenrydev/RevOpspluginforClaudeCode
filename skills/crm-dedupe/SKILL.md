@@ -68,7 +68,7 @@ On the sample, `ignore_values: ["(555) 010-0148"]` takes the result from 3 group
 
 When the user asks why two records were grouped, or why a record is or is not in a group, call `explain_match` with `file` and `row`.
 
-- `row` is the row in the file. Row 1 holds the column names, so the first record is row 2. `find_duplicates` prints these row numbers. For a question about two records, explain one of them and find the other under "Tied to". If it is not there, explain the other row too.
+- `row` is the row in the file. Row 1 holds the column names, so the first record is row 2, unless the file has blank rows: they are counted, as a spreadsheet program counts them. `find_duplicates` prints these row numbers. For a question about two records, explain one of them and find the other under "Tied to". If it is not there, explain the other row too.
 - Pass the same matching arguments you gave `find_duplicates`: the column arguments, `close_names`, `email_domains`, `max_shared` and `ignore_values`. With different arguments the answer describes a different comparison.
 - "Cleaned values on this row" shows what the record is matched on, how many rows hold each value, and whether it links this row. A value can be on the ignore list, too common, or on this row only.
 - "Tied to" lists each row it is tied to, the values they share, and whether that tie is strong on its own.

@@ -59,11 +59,21 @@ function body(file, options, session) {
   const before = c.loadTable(options.before, session);
   c.checkOutput(options.out, session, options);
 
+  // Records are matched by the ID column, so "none" is not a choice here.
+  const isNone = (value) => value !== undefined && String(value).trim().toLowerCase() === "none";
+  if (isNone(options.id)) throw new c.UsageError("--id needs a column: the header or the position of the record ID column. Two files cannot be compared without one, so it cannot be none.");
+  if (isNone(options.beforeId)) throw new c.UsageError("--before-id needs a column: the header or the position of the older file's record ID column. Two files cannot be compared without one, so it cannot be none.");
   const idAfter = c.chooseColumn(after.headers, options.id, diff.ID_NAMES, "--id");
   if (idAfter === -1) throw new c.UsageError(`Could not find a record ID column in the newer file. Name it with --id. ${c.columnList(after.headers)}`);
   let idBefore;
   if (options.beforeId !== undefined) idBefore = c.chooseColumn(before.headers, options.beforeId, diff.ID_NAMES, "--before-id");
-  else idBefore = c.findColumn(before.headers, after.headers[idAfter]);
+  else {
+    // The newer file's ID header is carried over as text, never as a
+    // position: a header such as "7" names the column called 7, not the
+    // seventh column. A position is only for a value that was typed.
+    const wanted = after.headers[idAfter].trim().toLowerCase();
+    idBefore = before.headers.findIndex((header) => header.trim().toLowerCase() === wanted);
+  }
   if (idBefore === -1) throw new c.UsageError(`The older file has no column called ${c.show(after.headers[idAfter], 60)}. Name its record ID column with --before-id. ${c.columnList(before.headers)}`);
 
   let result;
@@ -79,10 +89,10 @@ function body(file, options, session) {
   if (options.out !== undefined) {
     // One row for each difference. Cells are saved as they were written.
     const rows = [["Change", "ID", "Column", "Before", "After", "Row in the older file", "Row in the newer file"]];
-    const raw = (table, row, index) => (index < table.rows[row - 2].length ? table.rows[row - 2][index] : "");
+    const raw = (table, record, index) => (index < table.rows[record].length ? table.rows[record][index] : "");
     result.added.forEach((entry) => rows.push(["Added", entry.id, "", "", "", "", entry.row]));
     result.removed.forEach((entry) => rows.push(["Removed", entry.id, "", "", "", entry.row, ""]));
-    result.changed.forEach((entry) => entry.fields.forEach((field) => rows.push(["Changed", entry.id, field.column, raw(before, entry.rowBefore, field.at.before), raw(after, entry.rowAfter, field.at.after), entry.rowBefore, entry.rowAfter])));
+    result.changed.forEach((entry) => entry.fields.forEach((field) => rows.push(["Changed", entry.id, field.column, raw(before, entry.index.before, field.at.before), raw(after, entry.index.after, field.at.after), entry.rowBefore, entry.rowAfter])));
     savedRows = rows.length - 1;
     c.saveCsv(options.out, rows, session, options);
   }

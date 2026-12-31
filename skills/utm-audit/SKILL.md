@@ -58,7 +58,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/utm.js" "${CLAUDE_SKILL_DIR}/sample/links.csv"
 - "Values written more than one way" lists each value with its spellings and how many links use each. The most used spelling is treated as the intended one, and the first seen when there is a tie. Links with any other spelling are flagged. The script does not know which spelling is right. Ask the user which they want.
 - "Not on the allowed list" compares `utm_medium` with the list in use, ignoring letter case. With the default list this is only a prompt to look. It is not an error until the user confirms their list.
 - "Not a web link" is a line that does not start with `http://` or `https://`, such as a link with the scheme left off.
-- Row numbers are spreadsheet rows for a CSV, with the header as row 1, and line numbers for a text file.
+- Row numbers are spreadsheet rows for a CSV, blank rows counted, with the header on row 1 unless blank rows come before it, and line numbers for a text file.
 
 ## What to report back
 

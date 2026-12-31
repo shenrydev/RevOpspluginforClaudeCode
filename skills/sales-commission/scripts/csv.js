@@ -24,19 +24,34 @@ function detectDelimiter(text) {
 
 // Splits CSV text into rows of cells. Handles quoted cells, doubled quotes,
 // line breaks inside quotes, and both Windows and Unix line endings.
-// Blank rows are skipped.
+// Blank rows are skipped, and still counted: `numbers` holds, for each row
+// that is kept, its row in the file, the first being 1. That is the number
+// a spreadsheet program shows beside the row, so a blank row before it
+// counts, and a cell with a line break inside quotes is still one row.
 function parseRows(text, delimiter, maxRows) {
   const rows = [];
+  const numbers = [];
   let row = [];
   let cell = "";
   let inQuotes = false;
+  let number = 0;
 
   function endRow() {
     row.push(cell);
     cell = "";
+    number++;
     const blank = row.every((value) => value.trim() === "");
-    if (!blank) rows.push(row);
+    if (!blank) {
+      rows.push(row);
+      numbers.push(number);
+    }
     row = [];
+  }
+
+  function cut() {
+    rows.length = maxRows;
+    numbers.length = maxRows;
+    return { rows, numbers, truncated: true };
   }
 
   for (let i = 0; i < text.length; i++) {
@@ -55,18 +70,12 @@ function parseRows(text, delimiter, maxRows) {
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && text[i + 1] === "\n") i++;
       endRow();
-      if (rows.length > maxRows) {
-        rows.length = maxRows;
-        return { rows, truncated: true };
-      }
+      if (rows.length > maxRows) return cut();
     } else cell += char;
   }
   if (cell !== "" || row.length > 0) endRow();
-  if (rows.length > maxRows) {
-    rows.length = maxRows;
-    return { rows, truncated: true };
-  }
-  return { rows, truncated: false };
+  if (rows.length > maxRows) return cut();
+  return { rows, numbers, truncated: false };
 }
 
 // Turns the first row into unique, non-empty column names. The first column
@@ -94,8 +103,11 @@ function cleanHeaders(first) {
   });
 }
 
-// Returns { ok, headers, rows, delimiter, truncated } or { ok: false, message }.
-// `maxRows` counts data rows, not the header.
+// Returns { ok, headers, rows, rowNumbers, headerRow, delimiter, truncated }
+// or { ok: false, message }. `maxRows` counts data rows, not the header.
+// rowNumbers[i] is the row of rows[i] in the file and headerRow is the row
+// of the header. With no blank row in the file the header is row 1 and the
+// records are rows 2, 3, 4 and so on.
 function parse(text, options) {
   const maxRows = (options && options.maxRows) || 500000;
   if (typeof text !== "string") return { ok: false, message: "That file could not be read as text." };
@@ -113,21 +125,38 @@ function parse(text, options) {
     while (padded.length < headers.length) padded.push("");
     return padded;
   });
-  return { ok: true, headers, rows, delimiter, truncated: parsed.truncated };
+  return { ok: true, headers, rows, rowNumbers: parsed.numbers.slice(1), headerRow: parsed.numbers[0], delimiter, truncated: parsed.truncated };
 }
 
 // Spreadsheet programs run a cell as a formula if it starts with one of these
 // characters. A leading apostrophe makes them treat it as plain text instead.
+// A signed number or a phone number such as "+1 555 010 0199" has nothing
+// in it that a spreadsheet could run, so it is left as it is.
+const PLAIN_SIGNED = /^[+-]\d[\d,]*(\.\d+)?$/;
+const PLAIN_PHONE = /^\+\d[\d\s().-]*$/;
+
 function safeCell(value) {
   const text = value === null || value === undefined ? "" : String(value);
-  // A signed number or a phone number such as "+1 555 010 0199" has nothing
-  // in it that a spreadsheet could run, so it is left as it is.
-  if (/^[+-]\d[\d,]*(\.\d+)?$/.test(text) || /^\+\d[\d\s().-]*$/.test(text)) return text;
-  return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
+  if (/^[=+\-@\t\r]/.test(text) && !PLAIN_SIGNED.test(text) && !PLAIN_PHONE.test(text)) return "'" + text;
+  // A spreadsheet program set to split on semicolons or tabs could open one
+  // cell as several. If any part after such a character would start a
+  // formula, the whole cell is marked as text. The cell is also quoted, so
+  // a program that reads CSV by the rules never splits it at all.
+  if (/[;\t]/.test(text)) {
+    const risky = text
+      .split(/[;\t]/)
+      .slice(1)
+      .map((part) => part.replace(/^\s+/, ""))
+      .some((part) => /^[=+\-@]/.test(part) && !PLAIN_SIGNED.test(part) && !PLAIN_PHONE.test(part));
+    if (risky) return "'" + text;
+  }
+  return text;
 }
 
+// A cell is quoted when it holds a quote, a line break or any character a
+// spreadsheet program may split a line on: comma, semicolon, tab or pipe.
 function quote(text) {
-  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  return /[",;\t|\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
 
 // Writes rows as CSV text that is safe to open in a spreadsheet.

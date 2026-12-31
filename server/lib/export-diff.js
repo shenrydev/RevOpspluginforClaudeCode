@@ -19,6 +19,13 @@
 //              caller asked to leave out. Headers are matched without
 //              regard to letter case. Cells are compared as text with the
 //              spaces around them taken off, so "1,000" and "1000" differ.
+//              When the two ID columns have different headers, a column
+//              in one table with the header of the other table's ID column
+//              has nothing to be compared with. It is listed, with the reason.
+//   rows       a record is named by its row in its file. A table read from
+//              a file carries the row of each record in rowNumbers, blank
+//              rows counted. Without it the header is row 1 and the records
+//              count from row 2.
 //   left out   a row with no ID, and every row after the first that
 //              carries an ID already seen in the same table. Each is
 //              counted and listed.
@@ -44,9 +51,12 @@ const NOTE = "Records are matched by the ID column alone, and IDs are compared e
 class DiffError extends Error {}
 
 // Text from a file is never put into a result raw. Control characters and
-// text-direction characters become spaces, and a long cell is cut.
+// text-direction characters become spaces, characters that show nothing
+// (zero width characters, the soft hyphen and the tag characters) are taken
+// out, and a long cell is cut.
 function show(value, max) {
   const text = String(value === null || value === undefined ? "" : value)
+    .replace(/[\u00ad\u200b-\u200d\u2060-\u2064\u{e0000}-\u{e007f}]/gu, "")
     .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g, " ")
     .trim();
   return max && text.length > max ? text.slice(0, max - 1) + "\u2026" : text;
@@ -62,17 +72,20 @@ function plural(value, one, many) {
 
 const headerKey = (header) => String(header).trim().toLowerCase();
 const cellOf = (row, index) => (index < row.length && row[index] !== undefined && row[index] !== null ? String(row[index]).trim() : "");
+// The row of a record in its file: the one the reader gave, or its place
+// in the table with the header as row 1.
+const rowOf = (data, index) => (Array.isArray(data.rowNumbers) ? data.rowNumbers[index] : index + 2);
 
 // The rows of one table by ID. The first row with an ID is the record. A
 // row with no ID and a later row with the same ID are counted and left out.
-function byId(rows, idIndex) {
+function byId(data, idIndex) {
   const first = new Map();
   const noId = [];
   const repeats = [];
-  rows.forEach((row, index) => {
+  data.rows.forEach((row, index) => {
     const id = cellOf(row, idIndex);
-    if (id === "") noId.push(index + 2);
-    else if (first.has(id)) repeats.push(index + 2);
+    if (id === "") noId.push(rowOf(data, index));
+    else if (first.has(id)) repeats.push(rowOf(data, index));
     else first.set(id, index);
   });
   return { first, noId, repeats };
@@ -84,7 +97,8 @@ function byId(rows, idIndex) {
 //   ignore names columns that are not compared.
 // Returns every difference, whole. report() is what cuts it down to size.
 // A changed cell carries its position in each table (at), and a record its
-// row (the header is row 1), so a caller can save the cells as written.
+// row in its file and its place in the table (index), so a caller can save
+// the cells as written.
 function compare(before, after, options) {
   const settings = options || {};
   const checkId = (data, index, which) => {
@@ -119,31 +133,37 @@ function compare(before, after, options) {
     ignored.set(key, show(inAfter.has(key) ? after.headers[inAfter.get(key)] : before.headers[inBefore.get(key)], CELL));
   });
 
-  // The compared columns, in the order of the newer table.
+  // The compared columns, in the order of the newer table. A column whose
+  // header is the header of the other table's ID column has no column to
+  // be compared with, so it is kept on a list of its own.
   const compared = [];
   const onlyAfter = [];
+  const idNamedAfter = [];
   after.headers.forEach((header, index) => {
     const key = headerKey(header);
     if (inAfter.get(key) !== index || index === settings.idAfter || ignored.has(key)) return;
-    if (inBefore.has(key) && inBefore.get(key) !== settings.idBefore) compared.push({ name: header, before: inBefore.get(key), after: index });
-    else if (!inBefore.has(key)) onlyAfter.push(header);
+    if (!inBefore.has(key)) onlyAfter.push(header);
+    else if (inBefore.get(key) === settings.idBefore) idNamedAfter.push(header);
+    else compared.push({ name: header, before: inBefore.get(key), after: index });
   });
   const onlyBefore = [];
+  const idNamedBefore = [];
   before.headers.forEach((header, index) => {
     const key = headerKey(header);
     if (inBefore.get(key) !== index || index === settings.idBefore || ignored.has(key)) return;
     if (!inAfter.has(key)) onlyBefore.push(header);
+    else if (inAfter.get(key) === settings.idAfter) idNamedBefore.push(header);
   });
 
-  const old = byId(before.rows, settings.idBefore);
-  const now = byId(after.rows, settings.idAfter);
+  const old = byId(before, settings.idBefore);
+  const now = byId(after, settings.idAfter);
   const added = [];
   const changed = [];
   let unchanged = 0;
   const perColumn = compared.map(() => 0);
   now.first.forEach((afterIndex, id) => {
     if (!old.first.has(id)) {
-      added.push({ id, row: afterIndex + 2, index: afterIndex });
+      added.push({ id, row: rowOf(after, afterIndex), index: afterIndex });
       return;
     }
     const beforeIndex = old.first.get(id);
@@ -156,11 +176,11 @@ function compare(before, after, options) {
       perColumn[position]++;
     });
     if (fields.length === 0) unchanged++;
-    else changed.push({ id, rowBefore: beforeIndex + 2, rowAfter: afterIndex + 2, fields });
+    else changed.push({ id, rowBefore: rowOf(before, beforeIndex), rowAfter: rowOf(after, afterIndex), index: { before: beforeIndex, after: afterIndex }, fields });
   });
   const removed = [];
   old.first.forEach((beforeIndex, id) => {
-    if (!now.first.has(id)) removed.push({ id, row: beforeIndex + 2, index: beforeIndex });
+    if (!now.first.has(id)) removed.push({ id, row: rowOf(before, beforeIndex), index: beforeIndex });
   });
 
   // A few cells beside an added or a removed record, so a person can tell
@@ -181,6 +201,7 @@ function compare(before, after, options) {
     compared: compared.map((column) => column.name),
     onlyBefore,
     onlyAfter,
+    idNamed: { before: idNamedBefore, after: idNamedAfter },
     ignored: Array.from(ignored.values()),
     added: added.map((entry) => context(after, settings.idAfter, entry)),
     removed: removed.map((entry) => context(before, settings.idBefore, entry)),
@@ -193,6 +214,48 @@ function compare(before, after, options) {
 }
 
 const written = (value) => (value === "" ? "(empty)" : `"${show(value, CELL)}"`);
+
+// How many characters of a cell are shown on each side of the place where
+// two cells first differ.
+const WINDOW_BEFORE = 10;
+const WINDOW_AFTER = 20;
+
+// Two cells that differ can be shown the same: the change is past the cut,
+// or it is in spacing or in characters that are cleaned before anything is
+// shown. Then this says where they first differ. Returns null when the two
+// are shown differently, and otherwise
+// { at, before, after, onlyInSpacingOrHiddenCharacters }: at is the first
+// character that differs, 1 being the first, and before and after are a
+// short piece of each cleaned cell around it.
+function difference(before, after) {
+  if (written(before) !== written(after) && show(before) !== show(after)) return null;
+  const firstApart = (a, b) => {
+    let at = 0;
+    while (at < a.length && at < b.length && a[at] === b[at]) at++;
+    // Never point at the second half of a character that takes two.
+    if (at > 0 && at < a.length && a.charCodeAt(at) >= 0xdc00 && a.charCodeAt(at) <= 0xdfff) at--;
+    return at;
+  };
+  const cleanBefore = show(before);
+  const cleanAfter = show(after);
+  if (cleanBefore === cleanAfter) return { at: firstApart(before, after) + 1, before: null, after: null, onlyInSpacingOrHiddenCharacters: true };
+  const at = firstApart(cleanBefore, cleanAfter);
+  const piece = (text) => {
+    let from = Math.max(0, at - WINDOW_BEFORE);
+    let to = Math.min(text.length, at + WINDOW_AFTER);
+    if (from > 0 && text.charCodeAt(from) >= 0xdc00 && text.charCodeAt(from) <= 0xdfff) from--;
+    if (to < text.length && text.charCodeAt(to) >= 0xdc00 && text.charCodeAt(to) <= 0xdfff) to--;
+    return (from > 0 ? "\u2026" : "") + text.slice(from, to) + (to < text.length ? "\u2026" : "");
+  };
+  return { at: at + 1, before: piece(cleanBefore), after: piece(cleanAfter), onlyInSpacingOrHiddenCharacters: false };
+}
+
+// What is said after two cells that are shown the same, or nothing.
+function differenceText(found) {
+  if (found === null) return "";
+  if (found.onlyInSpacingOrHiddenCharacters) return `. The two differ only in spacing or in characters that do not show, first at character ${commas(found.at)}.`;
+  return `. The two first differ at character ${commas(found.at)}: "${found.before}" became "${found.after}".`;
+}
 const nameList = (names) => names.slice(0, NAME_CAP).map((name) => show(name, CELL)).join(", ") + (names.length > NAME_CAP ? `, and ${commas(names.length - NAME_CAP)} more` : "");
 const rowList = (rows) => rows.slice(0, ROW_CAP).join(", ") + (rows.length > ROW_CAP ? `, and ${commas(rows.length - ROW_CAP)} more` : "");
 
@@ -209,6 +272,8 @@ function report(result, limit) {
   out(result.compared.length === 0 ? "Compared: no column. The two files share no header but the record ID, so only added and removed records can be told." : `Compared: ${plural(result.compared.length, "column that is", "columns that are")} in both files: ${nameList(result.compared)}`);
   if (result.onlyBefore.length > 0) out(`Only in the older file, so not compared: ${nameList(result.onlyBefore)}`);
   if (result.onlyAfter.length > 0) out(`Only in the newer file, so not compared: ${nameList(result.onlyAfter)}`);
+  if (result.idNamed.before.length > 0) out(`In the older file, not compared, because its header is the header of the newer file's record ID column: ${nameList(result.idNamed.before)}`);
+  if (result.idNamed.after.length > 0) out(`In the newer file, not compared, because its header is the header of the older file's record ID column: ${nameList(result.idNamed.after)}`);
   if (result.ignored.length > 0) out(`Left out as asked: ${nameList(result.ignored)}`);
   out(NOTE);
 
@@ -233,7 +298,12 @@ function report(result, limit) {
     rowBefore: entry.rowBefore,
     rowAfter: entry.rowAfter,
     cellsChanged: entry.fields.length,
-    cells: entry.fields.slice(0, FIELD_CAP).map((field) => ({ column: show(field.column, CELL), before: show(field.before, CELL), after: show(field.after, CELL) })),
+    // A cell whose two sides are shown the same also says where they differ.
+    cells: entry.fields.slice(0, FIELD_CAP).map((field) => {
+      const found = difference(field.before, field.after);
+      const cell = { column: show(field.column, CELL), before: show(field.before, CELL), after: show(field.after, CELL) };
+      return found === null ? cell : Object.assign(cell, { difference: found });
+    }),
     cellsNotShown: Math.max(0, entry.fields.length - FIELD_CAP),
   }));
   if (changed.length > 0) {
@@ -241,7 +311,7 @@ function report(result, limit) {
     out("Changed records (row in the older file, row in the newer file)");
     changed.forEach((entry, position) => {
       out(`  ${entry.id}  row ${entry.rowBefore}, row ${entry.rowAfter}`);
-      result.changed[position].fields.slice(0, FIELD_CAP).forEach((field) => out(`    ${show(field.column, CELL)}: ${written(field.before)} became ${written(field.after)}`));
+      result.changed[position].fields.slice(0, FIELD_CAP).forEach((field, place) => out(`    ${show(field.column, CELL)}: ${written(field.before)} became ${written(field.after)}${differenceText(entry.cells[place].difference || null)}`));
       if (entry.cellsNotShown > 0) out(`    Capped: ${plural(entry.cellsNotShown, "more changed cell is", "more changed cells are")} not shown.`);
     });
   }
@@ -284,8 +354,9 @@ function report(result, limit) {
     comparedColumnCount: result.compared.length,
     onlyInTheOlderFile: result.onlyBefore.slice(0, NAME_CAP).map((name) => show(name, CELL)),
     onlyInTheNewerFile: result.onlyAfter.slice(0, NAME_CAP).map((name) => show(name, CELL)),
+    notComparedBecauseOfAnIdHeader: { olderFile: result.idNamed.before.slice(0, NAME_CAP).map((name) => show(name, CELL)), newerFile: result.idNamed.after.slice(0, NAME_CAP).map((name) => show(name, CELL)) },
     leftOutAsAsked: result.ignored,
-    columnNamesNotShown: Math.max(0, result.compared.length - NAME_CAP) + Math.max(0, result.onlyBefore.length - NAME_CAP) + Math.max(0, result.onlyAfter.length - NAME_CAP),
+    columnNamesNotShown: Math.max(0, result.compared.length - NAME_CAP) + Math.max(0, result.onlyBefore.length - NAME_CAP) + Math.max(0, result.onlyAfter.length - NAME_CAP) + Math.max(0, result.idNamed.before.length - NAME_CAP) + Math.max(0, result.idNamed.after.length - NAME_CAP),
     added: { records: result.added.length, list: added, notShown: result.added.length - added.length },
     removed: { records: result.removed.length, list: removed, notShown: result.removed.length - removed.length },
     changed: { records: result.changed.length, list: changed, notShown: result.changed.length - changed.length },

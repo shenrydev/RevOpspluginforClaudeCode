@@ -190,7 +190,7 @@ function rulesFromTable(table) {
     if (ownerColumn === -1 || territoryColumn === -1) throw new Error("A rules CSV needs a column called Owner and a column called Territory.");
     if (table.rows.length > MAX_OWNERS * 10) throw new Error("The rules file has too many rows.");
     const list = table.rows.map((row, index) => {
-      const where = `Row ${index + 2}`;
+      const where = `Row ${c.rowNumber(table, index)}`;
       const owner = text(row[ownerColumn], `${where} owner`);
       const territories = row[territoryColumn]
         .split(";")
@@ -366,7 +366,7 @@ function analyse(table, options, rules) {
           const minutes = (assigned.ms + shift - created.ms) / c.MINUTE;
           if (minutes < 0) timing.backwards++;
           else {
-            timing.times.push({ row: index + 2, minutes });
+            timing.times.push({ row: c.rowNumber(table, index), minutes });
             if (!created.hasTime || !assigned.hasTime) timing.dateOnly++;
             if (hasOwner) {
               if (!ownerTimes.has(owner)) ownerTimes.set(owner, []);
@@ -380,7 +380,7 @@ function analyse(table, options, rules) {
 
     if (found.length === 0) return;
     found.forEach((problem) => totals.set(problem.key, totals.get(problem.key) + 1));
-    flagged.push({ row: index + 2, name: cell(row, "name"), owner, territory: cell(row, "territory"), problems: found.map((problem) => problem.text), cells: row });
+    flagged.push({ row: c.rowNumber(table, index), name: cell(row, "name"), owner, territory: cell(row, "territory"), problems: found.map((problem) => problem.text), cells: row });
   });
 
   const overall = spread(ownerCounts);
