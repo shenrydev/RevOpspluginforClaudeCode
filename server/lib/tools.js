@@ -1,4 +1,4 @@
-// The eighteen tools: what each one is called, what arguments it takes, and
+// The twenty-two tools: what each one is called, what arguments it takes, and
 // the function that runs it. Every tool only reads, and four read no file
 // at all. A tool gets the root
 // folder object from files.js and its checked arguments, and returns
@@ -23,6 +23,10 @@ const scorecard = require("./scorecard.js");
 const { QUESTIONS } = require("./questions.js");
 const capacity = require("./capacity-plan.js");
 const ltv = require("./ltv-model.js");
+const commission = require("./commission-plan.js");
+const diff = require("./export-diff.js");
+const calendar = require("./renewal-calendar.js");
+const mapping = require("./mapping.js");
 
 const MAX_RESULT_CHARS = 24000;
 const PREVIEW_COLUMNS = 30;
@@ -43,8 +47,8 @@ const column = (what) => ({ type: "string", minLength: 1, maxLength: 200, descri
 const limit = (what, standard, most) => ({ type: "integer", minimum: 0, maximum: most, description: `${what} Default ${standard}, at most ${most}.` });
 const schema = (properties, required) => ({ type: "object", properties, required, additionalProperties: false });
 
-// The two calculators check their own numbers and say what is wrong in
-// their own words. Here that becomes the error a tool call returns.
+// The calculators and the shared files check their own numbers and say what
+// is wrong in their own words. Here that becomes the error a tool call returns.
 function calculated(mistake, work) {
   try {
     return work();
@@ -646,6 +650,184 @@ const TOOLS = [
     run(root, args) {
       const { limit: most, ...numbers } = args;
       return calculated(ltv.ModelError, () => ltv.report(ltv.calculate(ltv.check(numbers)), most));
+    },
+  },
+  {
+    name: "sales_commission",
+    title: "Sales commission",
+    description: `Works out what each rep is paid under a commission plan you give, from deals in a file or a short list of deal rows: tiers as multipliers of a base rate, paid marginally or retroactively, a threshold that works as a cliff, a cap, a recoverable or non-recoverable draw, a balance brought forward, split credit and clawbacks as negative deals. Every amount is exact to the cent, with one stated rounding rule, and the arithmetic of every band is shown. It is not payroll, tax or legal advice, and it holds no benchmarks. ${UNTRUSTED}`,
+    inputSchema: schema(
+      {
+        file: Object.assign({}, FILE, { description: "Path of a .csv, .tsv or .txt file of closed deals, relative to the root folder: one row for each deal with the rep and the amount. Give file or deals, not both." }),
+        deals: {
+          type: "array",
+          items: schema(
+            {
+              rep: { type: "string", minLength: 1, maxLength: 200, description: `The rep, written as in reps. At most ${commission.MAX_NAME} characters are kept.` },
+              amount: { type: "number", minimum: -commission.MAX_MONEY, maximum: commission.MAX_MONEY, description: "The deal amount, with at most two decimal places. A negative amount is a clawback." },
+              split: { type: "number", minimum: 0, maximum: 100, description: "The percent of the deal this rep is credited with. Default 100." },
+              date: { type: "string", maxLength: 40, description: "The close date. It is shown and never used in the math." },
+              deal: { type: "string", maxLength: 200, description: `A name for the deal. At most ${commission.MAX_DEAL_NAME} characters are kept.` },
+            },
+            ["rep", "amount"],
+          ),
+          minItems: 1,
+          maxItems: commission.MAX_INLINE_DEALS,
+          description: `Deal rows given in place of a file, at most ${commission.MAX_INLINE_DEALS}. Give file or deals, not both.`,
+        },
+        name: { type: "string", maxLength: 200, description: "A name for the plan or the period, shown in the result. At most 60 characters are kept." },
+        currency: { type: "string", maxLength: 3, enum: commission.CURRENCIES, description: "The currency sign to show: USD, EUR, GBP, CAD or AUD. Default USD. It changes the sign and nothing else." },
+        period: { type: "string", maxLength: 7, enum: commission.PERIODS, description: "What one period is: month, quarter or year. It is a label. Nothing is prorated." },
+        on_target_commission: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "The commission at 100 percent of quota. A rep's base rate is this divided by the rep's quota. Give this or base_rate, not both. A rep may have one of their own." },
+        base_rate: { type: "number", minimum: 0, maximum: commission.MAX_BASE_RATE, description: "The base rate itself, in percent of bookings, with at most four decimal places. Give this or on_target_commission, not both." },
+        tiers_pay: { type: "string", maxLength: 11, enum: commission.TIER_RULES, description: "How tiers pay. marginal: each band of bookings is paid at its own tier's rate. retroactive: the highest tier reached pays on all bookings. Required when there is more than one tier. It is never assumed." },
+        tiers: {
+          type: "array",
+          items: schema(
+            {
+              from: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "The percent of quota the tier starts at. The first tier starts at 0." },
+              multiplier: { type: "number", minimum: 0, maximum: commission.MAX_MULTIPLIER, description: "The multiplier of the base rate the tier pays, such as 1.5." },
+            },
+            ["from", "multiplier"],
+          ),
+          minItems: 1,
+          maxItems: commission.MAX_TIERS,
+          description: `The tiers, lowest first, at most ${commission.MAX_TIERS}. Default: one tier from 0 at 1 x the base rate.`,
+        },
+        threshold: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "A percent of quota. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit. Default: none." },
+        cap_amount: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "A cap on each rep's commission from the tiers, as an amount. Give this or cap_percent, not both. Default: none." },
+        cap_percent: { type: "number", minimum: 0, maximum: commission.MAX_CAP_PERCENT, description: "A cap on each rep's commission from the tiers, as a percent of the rep's target commission. Default: none." },
+        reps: {
+          type: "array",
+          items: schema(
+            {
+              name: { type: "string", minLength: 1, maxLength: 200, description: `The rep's name, as written in the deals. Capitals are ignored. At most ${commission.MAX_NAME} characters are kept.` },
+              quota: { type: "number", exclusiveMinimum: 0, maximum: commission.MAX_MONEY, description: "The rep's quota for the period." },
+              on_target_commission: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "The rep's own on-target commission, in place of the plan's." },
+              draw: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "The rep's draw for the period. Default 0." },
+              draw_type: { type: "string", maxLength: 15, enum: commission.DRAW_TYPES, description: "recoverable: a top-up is added to the balance the rep owes. non-recoverable: it is written off. Default recoverable." },
+              balance: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "The balance brought forward that the rep owes. Default 0." },
+            },
+            ["name", "quota"],
+          ),
+          minItems: 1,
+          maxItems: commission.MAX_REPS,
+          description: `The reps in the plan, at most ${commission.MAX_REPS}. Required.`,
+        },
+        limit: limit("Reps whose tier arithmetic is listed.", commission.DEFAULT_REPS_LISTED, commission.MAX_REPS),
+        rep_column: column("the rep"),
+        amount_column: column("the deal amount"),
+        split_column: column("the split percent"),
+        date_column: column("the close date"),
+        deal_column: column("the deal name"),
+      },
+      ["reps"],
+    ),
+    run(root, args) {
+      const { file, deals, limit: most, rep_column: rep, amount_column: amount, split_column: split, date_column: date, deal_column: deal, ...terms } = args;
+      const wanted = { rep, amount, split, date, deal };
+      if ((file === undefined) === (deals === undefined)) throw new c.UsageError("Give the deals as file, a path under the root folder, or as deals, a short list of rows. One of the two, not both.");
+      return calculated(commission.PlanError, () => {
+        const plan = commission.check(terms);
+        let rows;
+        let shown = null;
+        if (deals !== undefined) {
+          const named = commission.COLUMNS.find((entry) => wanted[entry.key] !== undefined);
+          if (named) throw new c.UsageError(`${named.key}_column names a column of a file, and the deals were given as a list. Leave it out.`);
+          rows = commission.dealsFromRows(deals);
+        } else {
+          const table = root.loadTable(file);
+          shown = table.shown;
+          const columns = {};
+          commission.COLUMNS.forEach((entry) => (columns[entry.key] = c.chooseColumn(table.headers, wanted[entry.key], entry.names, `${entry.key}_column`)));
+          if (columns.rep === -1) throw new c.UsageError(`Could not tell which column holds the rep. ${c.columnList(table.headers)} Name it with rep_column.`);
+          if (columns.amount === -1) throw new c.UsageError(`Could not tell which column holds the amount. ${c.columnList(table.headers)} Name it with amount_column.`);
+          rows = commission.dealsFromTable(table, columns);
+        }
+        const made = commission.report(commission.calculate(plan, rows), most);
+        return { lines: [shown === null ? "Deals: given as a list, not read from a file" : `File: ${shown}`].concat(made.lines), data: Object.assign({ file: shown }, made.data) };
+      });
+    },
+  },
+  {
+    name: "compare_exports",
+    title: "Compare two exports",
+    description: `Compares two exports of the same records, taken at two times, by a record ID column: the records added, removed and changed, the cells that changed for each record as they were and as they are, how many records changed in each column, and the rows left out because they have no ID or repeat one. Cells are compared as text. It says what differs, not why, and it merges nothing. ${UNTRUSTED}`,
+    inputSchema: schema(
+      {
+        file: Object.assign({}, FILE, { description: "Path of the newer export, a .csv, .tsv or .txt file, relative to the root folder." }),
+        before: { type: "string", minLength: 1, maxLength: 1024, description: "Path of the older export, a .csv, .tsv or .txt file, relative to the root folder. Required." },
+        id_column: column("the record ID in the newer export"),
+        before_id_column: { type: "string", minLength: 1, maxLength: 200, description: "Column that holds the record ID in the older export: its header or its position. Default: the column with the same header as in the newer export." },
+        ignore_columns: { type: "array", items: { type: "string", minLength: 1, maxLength: 200 }, minItems: 1, maxItems: diff.MAX_IGNORED, description: `Headers of columns that are not compared, such as a last modified date. At most ${diff.MAX_IGNORED}.` },
+        limit: limit("Records of each kind to list.", diff.DEFAULT_LIMIT, 50),
+      },
+      ["file", "before"],
+    ),
+    run(root, args) {
+      const after = root.loadTable(args.file);
+      const before = root.loadTable(args.before);
+      const idAfter = c.chooseColumn(after.headers, args.id_column, diff.ID_NAMES, "id_column");
+      if (idAfter === -1) throw new c.UsageError(`Could not tell which column holds the record ID. ${c.columnList(after.headers)} Name it with id_column.`);
+      const idBefore = args.before_id_column === undefined ? c.findColumn(before.headers, after.headers[idAfter]) : c.findColumn(before.headers, args.before_id_column);
+      if (idBefore === -1 && args.before_id_column !== undefined) throw new c.UsageError(`before_id_column: there is no column called ${c.show(args.before_id_column, 60)} in the older export. ${c.columnList(before.headers)}`);
+      if (idBefore === -1) throw new c.UsageError(`The older export has no column called ${c.show(after.headers[idAfter], 60)}. ${c.columnList(before.headers)} Name its record ID column with before_id_column.`);
+      return calculated(diff.DiffError, () => {
+        const made = diff.report(diff.compare(before, after, { idBefore, idAfter, ignore: args.ignore_columns }), args.limit);
+        return { lines: [`File: ${after.shown}`, `Older file: ${before.shown}`].concat(made.lines), data: Object.assign({ file: after.shown, before: before.shown }, made.data) };
+      });
+    },
+  },
+  {
+    name: "renewals",
+    title: "Renewal calendar",
+    description: `Lays out the renewals in an export of accounts on a calendar: how many renew in each month of a window and the amount in each month, the renewals inside a notice period you give with their notice dates, and the rows with a renewal date that is missing, cannot be read, is before the as-of date or is after the window. No notice period is assumed, and nothing is called late or at risk. ${UNTRUSTED}`,
+    inputSchema: schema(
+      {
+        file: FILE,
+        as_of: DAY("The date to count from, as YYYY-MM-DD. Required. There is no default, so the same file and arguments always give the same answer."),
+        months: { type: "integer", minimum: 1, maximum: calendar.MAX_MONTHS, description: `Months in the window, counting the month of as_of. Default ${calendar.DEFAULT_MONTHS}, at most ${calendar.MAX_MONTHS}.` },
+        notice_days: { type: "integer", minimum: 0, maximum: calendar.MAX_NOTICE_DAYS, description: "Your notice period in days. With it, the renewals from as_of to that many days after it are listed with their notice dates. Default: none, and there is no notice section, because no period is assumed." },
+        day_first: DAY_FIRST,
+        limit: limit("Rows of each list to show.", calendar.DEFAULT_LIMIT, 50),
+        account_column: column("the account name"),
+        renewal_column: column("the renewal date"),
+        amount_column: column("the amount up for renewal"),
+      },
+      ["file", "as_of"],
+    ),
+    run(root, args) {
+      const table = root.loadTable(args.file);
+      const wanted = { account: args.account_column, renewal: args.renewal_column, amount: args.amount_column };
+      const columns = {};
+      calendar.COLUMNS.forEach((entry) => (columns[entry.key] = c.chooseColumn(table.headers, wanted[entry.key], entry.names, `${entry.key}_column`)));
+      if (columns.renewal === -1) throw new c.UsageError(`Could not tell which column holds the renewal date. ${c.columnList(table.headers)} Name it with renewal_column.`);
+      return calculated(calendar.CalendarError, () => {
+        const made = calendar.report(calendar.calendar(table, { asOf: args.as_of, months: args.months, noticeDays: args.notice_days, dayFirst: Boolean(args.day_first), columns }), args.limit);
+        return { lines: [`File: ${table.shown}`].concat(made.lines), data: Object.assign({ file: table.shown }, made.data) };
+      });
+    },
+  },
+  {
+    name: "suggest_mapping",
+    title: "Suggest column mapping",
+    description: `Proposes, for one file, which column each tool would use for each job, with the other headers that would fit the same job, and says which tools the file does not fit and what is missing. It reads the headers only, runs no tool and checks no cell. ${UNTRUSTED}`,
+    inputSchema: schema({ file: FILE }, ["file"]),
+    run(root, args) {
+      let table;
+      try {
+        table = root.loadTable(args.file);
+      } catch (error) {
+        // A .txt file of plain lines, such as one link on each line, is not
+        // a table. It is still a file one tool can use, so say that.
+        if (!(error instanceof c.UsageError) || !/\.txt$/i.test(args.file.trim())) throw error;
+        const source = root.readData(args.file);
+        table = { name: source.name, shown: source.shown, headers: [], rows: [], notATable: true };
+      }
+      // The other arguments each tool cannot run without, from its own schema.
+      const required = {};
+      TOOLS.forEach((tool) => (required[tool.name] = tool.inputSchema.required.filter((key) => key !== "file")));
+      return mapping.report(table.shown, table, mapping.suggest(table, required));
     },
   },
 ];

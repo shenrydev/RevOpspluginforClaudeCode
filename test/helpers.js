@@ -25,7 +25,7 @@ function filesUnder(folder) {
   return list.sort();
 }
 
-// The seventeen skills copied from GTM Agent Skills and the three written for the plugin.
+// The twenty skills copied from GTM Agent Skills and the four written for the plugin.
 const SCRIPTS = {
   "pipeline-hygiene": "pipeline.js",
   "speed-to-lead-audit": "response-times.js",
@@ -42,18 +42,25 @@ const SCRIPTS = {
   "gtm-systems-scorecard": "scorecard.js",
   "sales-capacity": "capacity.js",
   "cac-payback-ltv": "cac-ltv.js",
+  "sales-commission": "commission.js",
+  "snapshot-diff": "diff.js",
+  "renewal-calendar": "renewals.js",
 };
 // A script may also carry a file of fixed content that it loads. The scorecard
 // keeps its thirty questions in one. Such a file holds data and loads nothing.
 // The two calculators each keep their math in one, which loads nothing and is
-// the same file, byte for byte, as in the bundled server.
-const MATH = { "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js" };
-const DATA = { "gtm-systems-scorecard": ["questions.js"], "sales-capacity": [MATH["sales-capacity"]], "cac-payback-ltv": [MATH["cac-payback-ltv"]] };
+// the same file, byte for byte, as in the bundled server. So do the commission,
+// snapshot diff and renewal scripts.
+const MATH = { "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js", "sales-commission": "commission-plan.js", "snapshot-diff": "export-diff.js", "renewal-calendar": "renewal-calendar.js" };
+const DATA = Object.assign({ "gtm-systems-scorecard": ["questions.js"] }, Object.fromEntries(Object.entries(MATH).map(([skill, file]) => [skill, [file]])));
 const filesOf = (name) => ["common.js", "csv.js", SCRIPTS[name]].concat(DATA[name] || []);
 const TEXT_ONLY = ["cold-email-review", "crm-dedupe"];
 const PLUGIN_ONLY = ["crm-health-check", "explain-my-export", "weekly-revops-review"];
-const SKILLS = Object.keys(SCRIPTS).concat(TEXT_ONLY, PLUGIN_ONLY).sort();
-const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard", "sales_capacity", "cac_payback_ltv"];
+// The one skill written for the plugin that runs a program of its own. The
+// program is not a copy, so it is not in upstream.json. It reads and never writes.
+const OWN_SCRIPTS = { doctor: "doctor.js" };
+const SKILLS = Object.keys(SCRIPTS).concat(TEXT_ONLY, PLUGIN_ONLY, Object.keys(OWN_SCRIPTS)).sort();
+const TOOLS = ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard", "sales_capacity", "cac_payback_ltv", "sales_commission", "compare_exports", "renewals", "suggest_mapping"];
 // The tools that work on their arguments alone and read no file.
 const NO_FILE_TOOLS = ["reverse_funnel", "systems_scorecard", "sales_capacity", "cac_payback_ltv"];
 
@@ -83,4 +90,4 @@ function runScript(skill, argv) {
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 
-module.exports = { root, read, readJson, exists, filesUnder, frontMatter, codeBlocks, runScript, SCRIPTS, DATA, MATH, filesOf, TEXT_ONLY, PLUGIN_ONLY, SKILLS, TOOLS, NO_FILE_TOOLS };
+module.exports = { root, read, readJson, exists, filesUnder, frontMatter, codeBlocks, runScript, SCRIPTS, DATA, MATH, filesOf, TEXT_ONLY, PLUGIN_ONLY, OWN_SCRIPTS, SKILLS, TOOLS, NO_FILE_TOOLS };

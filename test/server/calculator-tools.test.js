@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.7.0. Only the paths differ.
 // The two calculator tools, sales_capacity and cac_payback_ltv, as a client
 // calls them. The math itself is covered in calculators.test.js.
 const test = require("node:test");

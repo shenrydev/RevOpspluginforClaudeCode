@@ -1,4 +1,4 @@
-// Ported from the tests of GTM Agent Skills 0.6.0. Only the paths differ.
+// Ported from the tests of GTM Agent Skills 0.7.0. Only the paths differ.
 // The cac-payback-ltv script: reading the numbers file, the report, --json and --out.
 // The math itself is covered in calculators.test.js.
 const test = require("node:test");

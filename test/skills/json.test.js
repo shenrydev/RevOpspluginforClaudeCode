@@ -1,4 +1,5 @@
-// Ported from the tests of GTM Agent Skills 0.6.0. Only the paths differ, and one test of that project's README is left out.
+// Ported from the tests of GTM Agent Skills 0.7.0. Only the paths differ, one test of that project's README is left out,
+// and the plugin's own doctor script, which is not from that project and has its own tests, is set aside by name.
 // Checks that --json gives one JSON object with the same numbers as the text report,
 // for every script, and that the text report is still the default.
 const test = require("node:test");
@@ -30,6 +31,9 @@ const SCRIPTS = {
   "gtm-systems-scorecard": { script: "scorecard.js", sample: "answers.csv", extra: ["--company", "Larkspur Freight"] },
   "sales-capacity": { script: "capacity.js", sample: "capacity-plan.json", extra: [] },
   "cac-payback-ltv": { script: "cac-ltv.js", sample: "unit-economics.json", extra: [] },
+  "sales-commission": { script: "commission.js", sample: "deals.csv", extra: ["--plan", sampleOf("sales-commission", "plan.json")] },
+  "snapshot-diff": { script: "diff.js", sample: "after.csv", extra: ["--before", sampleOf("snapshot-diff", "before.csv"), "--ignore", "Modified"] },
+  "renewal-calendar": { script: "renewals.js", sample: "renewals.csv", extra: ["--today", "2027-02-15", "--notice-days", "60"] },
 };
 const NAMES = Object.keys(SCRIPTS);
 
@@ -53,9 +57,9 @@ function numbersIn(value, found) {
 }
 
 test("this file covers every script in the repository", () => {
-  const withScripts = fs.readdirSync(path.join(root, "skills")).filter((name) => fs.existsSync(path.join(root, "skills", name, "scripts")));
+  const withScripts = fs.readdirSync(path.join(root, "skills")).filter((name) => name !== "doctor" && fs.existsSync(path.join(root, "skills", name, "scripts")));
   assert.deepEqual(withScripts.sort(), NAMES.slice().sort());
-  assert.equal(NAMES.length, 15);
+  assert.equal(NAMES.length, 18);
 });
 
 NAMES.forEach((name) => {
@@ -84,7 +88,7 @@ NAMES.forEach((name) => {
     // The nine newer scripts carry their percentages in the JSON. The six
     // older ones carry the counts behind each percentage, and minutes in place
     // of a written-out time such as "17 h 16 min", so those are not compared.
-    const derived = ["territory-balance", "win-loss-summary", "funnel-conversion", "sales-cycle-length", "reverse-funnel", "pipeline-coverage", "gtm-systems-scorecard", "sales-capacity", "cac-payback-ltv"].includes(name) ? /$^/g : /[+-]?\d+(\.\d+)?%|\b\d+(\.\d+)? (d|h|min)\b/g;
+    const derived = ["territory-balance", "win-loss-summary", "funnel-conversion", "sales-cycle-length", "reverse-funnel", "pipeline-coverage", "gtm-systems-scorecard", "sales-capacity", "cac-payback-ltv", "sales-commission", "snapshot-diff", "renewal-calendar"].includes(name) ? /$^/g : /[+-]?\d+(\.\d+)?%|\b\d+(\.\d+)? (d|h|min)\b/g;
     let checked = 0;
     text.slice(1).forEach((line) => {
       // Wording that is the same for every file, not a result.

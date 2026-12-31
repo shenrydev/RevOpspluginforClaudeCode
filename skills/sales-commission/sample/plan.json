@@ -1,0 +1,21 @@
+{
+  "name": "Q3 2027, made up",
+  "currency": "USD",
+  "period": "quarter",
+  "on_target_commission": 20000,
+  "tiers_pay": "marginal",
+  "tiers": [
+    { "from": 0, "multiplier": 1 },
+    { "from": 100, "multiplier": 1.5 },
+    { "from": 150, "multiplier": 2 }
+  ],
+  "threshold": 40,
+  "cap_percent": 200,
+  "reps": [
+    { "name": "Ana Okafor", "quota": 300000 },
+    { "name": "Ben Castillo", "quota": 300000, "draw": 6000, "draw_type": "recoverable" },
+    { "name": "Chidi Larsen", "quota": 400000, "on_target_commission": 26000 },
+    { "name": "Dana Whitfield", "quota": 250000, "draw": 5000, "draw_type": "recoverable", "balance": 3000 },
+    { "name": "Eli Novak", "quota": 150000, "draw": 8000, "draw_type": "non-recoverable" }
+  ]
+}

@@ -233,4 +233,4 @@ function report(shown, read, result, limit) {
   return { lines, data };
 }
 
-module.exports = { inspect, analyse, readLinks, report, wordKey, DEFAULT_MEDIUMS };
+module.exports = { inspect, analyse, readLinks, report, wordKey, DEFAULT_MEDIUMS, URL_COLUMNS };

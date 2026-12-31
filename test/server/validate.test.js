@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.7.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { checkArguments, isPlainObject } = require("../../server/lib/validate.js");

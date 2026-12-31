@@ -247,4 +247,4 @@ function report(shown, rubricShown, table, rubric, result, nameWanted, limit) {
   return { lines, data };
 }
 
-module.exports = { parseRubric, meets, tierFor, scoreTable, report, TESTS, TOP_KEYS, TIER_KEYS, MAX_RUBRIC_BYTES };
+module.exports = { parseRubric, meets, tierFor, scoreTable, report, TESTS, TOP_KEYS, TIER_KEYS, MAX_RUBRIC_BYTES, NAME_COLUMNS };

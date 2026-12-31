@@ -1,4 +1,4 @@
-// Ported from the tests of GTM Agent Skills 0.6.0. Only the paths differ.
+// Ported from the tests of GTM Agent Skills 0.7.0. Only the paths differ.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const csv = require("../../skills/pipeline-hygiene/scripts/csv.js");

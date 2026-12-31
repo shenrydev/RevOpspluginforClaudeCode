@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.7.0. Only the paths differ.
 // The protocol layer, called directly with no process and no streams.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -8,7 +8,7 @@ const toolbox = require("../../server/lib/tools.js");
 const { openRoot } = require("../../server/lib/files.js");
 
 const root = openRoot(path.join(__dirname, "..", "..", "server", "sample"));
-const serverInfo = { name: "gtm-mcp-server", title: "GTM MCP Server", version: "0.6.0" };
+const serverInfo = { name: "gtm-mcp-server", title: "GTM MCP Server", version: "0.7.0" };
 const META = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
   "io.modelcontextprotocol/clientCapabilities": {},
@@ -159,12 +159,12 @@ test("a request with no handshake and no version metadata is refused, and the re
   });
 });
 
-test("after initialize, tools/list gives the eighteen tools in the older shape", () => {
+test("after initialize, tools/list gives the twenty-two tools in the older shape", () => {
   const { send } = initialized("2025-06-18");
   const reply = send(request(2, "tools/list"));
   assert.deepEqual(Object.keys(reply.result), ["tools"]);
   assert.deepEqual(reply.result.tools, toolbox.definitions());
-  assert.equal(reply.result.tools.length, 18);
+  assert.equal(reply.result.tools.length, 22);
   assert.deepEqual(send(request(3, "tools/list", {})).result, reply.result);
   errorOf(send(request(4, "tools/list", { cursor: "abc" })), -32602);
 });
@@ -186,7 +186,7 @@ test("a tool with no arguments can be called without the arguments field", () =>
   const { send } = initialized();
   const reply = send(request(6, "tools/call", { name: "list_files" }));
   assert.equal(reply.result.isError, false);
-  assert.equal(reply.result.structuredContent.total, 10);
+  assert.equal(reply.result.structuredContent.total, 14);
 });
 
 test("a mistake in the arguments or the file is a tool error, not a protocol error", () => {
@@ -253,7 +253,7 @@ test("stateless tools/list needs no handshake and carries resultType, cache hint
   assert.deepEqual(reply.result.tools, toolbox.definitions());
   assert.equal(reply.result.ttlMs, 3600000);
   assert.equal(reply.result.cacheScope, "public");
-  assert.deepEqual(reply.result._meta, { "io.modelcontextprotocol/serverInfo": { name: "gtm-mcp-server", version: "0.6.0" } });
+  assert.deepEqual(reply.result._meta, { "io.modelcontextprotocol/serverInfo": { name: "gtm-mcp-server", version: "0.7.0" } });
   assert.equal(reply.result.nextCursor, undefined);
   errorOf(server().send(modern(1, "tools/list", { cursor: "x" })), -32602);
 });
@@ -293,10 +293,10 @@ test("ping and other removed or unknown methods are not found in the stateless v
 
 test("the stateless version keeps no state: nothing carries over between requests", () => {
   const { send } = server();
-  assert.equal(send(modern(1, "tools/list")).result.tools.length, 18);
+  assert.equal(send(modern(1, "tools/list")).result.tools.length, 22);
   // A request with no metadata is still refused after a stateless one.
   errorOf(send(request(2, "tools/list")), -32602);
-  assert.equal(send(modern(3, "tools/list")).result.tools.length, 18);
+  assert.equal(send(modern(3, "tools/list")).result.tools.length, 22);
 });
 
 test("one process can serve both generations", () => {

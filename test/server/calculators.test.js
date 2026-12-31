@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.7.0. Only the paths differ.
 // The math of the two calculators, sales capacity and CAC payback and LTV.
 // The two math files are the same bytes in GTM Agent Skills and in the GTM
 // MCP Server, and this test is the same in both below its first lines, so

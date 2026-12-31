@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.7.0. Only the paths differ.
 // Each tool, called the way the protocol layer calls it.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -33,9 +33,9 @@ const fails = (name, args, pattern, root) => {
   assert.deepEqual(outcome.logged, []);
 };
 
-test("there are eighteen tools, in a fixed order, each with a name, a description and a strict schema", () => {
+test("there are twenty-two tools, in a fixed order, each with a name, a description and a strict schema", () => {
   const list = tools.definitions();
-  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard", "sales_capacity", "cac_payback_ltv"]);
+  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match", "funnel_conversion", "sales_cycle", "reverse_funnel", "pipeline_coverage", "systems_scorecard", "sales_capacity", "cac_payback_ltv", "sales_commission", "compare_exports", "renewals", "suggest_mapping"]);
   assert.deepEqual(tools.definitions(), list);
   list.forEach((tool) => {
     assert.match(tool.name, /^[a-z_]{1,64}$/);
@@ -53,13 +53,16 @@ test("there are eighteen tools, in a fixed order, each with a name, a descriptio
       if (rule.type === "array") {
         assert.ok(rule.maxItems <= 100 && ["string", "number", "object"].includes(rule.items.type), `${tool.name}.${key}`);
         // A list holds short text, or numbers with a top and a bottom. Only the
-        // two calculators take a list of rows, and a row names its few keys,
-        // each one short text, a bounded number or true and false.
+        // two calculators and the commission tool take a list of rows, and a
+        // row names its few keys, each one short text, a bounded number or
+        // true and false. A calculator row has at most three keys. A commission
+        // row has at most six: a rep is a name, a quota and four optional terms.
         if (rule.items.type === "string") assert.ok(rule.items.maxLength <= 200, `${tool.name}.${key}`);
         else if (rule.items.type === "object") {
-          assert.ok(["sales_capacity.ramping", "sales_capacity.planned_hires", "cac_payback_ltv.spend"].includes(`${tool.name}.${key}`), `${tool.name}.${key}`);
+          const ROWS = { "sales_capacity.ramping": 3, "sales_capacity.planned_hires": 3, "cac_payback_ltv.spend": 3, "sales_commission.tiers": 2, "sales_commission.reps": 6, "sales_commission.deals": 5 };
+          assert.ok(Object.hasOwn(ROWS, `${tool.name}.${key}`), `${tool.name}.${key}`);
           assert.equal(rule.items.additionalProperties, false, `${tool.name}.${key}`);
-          assert.ok(Object.keys(rule.items.properties).length <= 3, `${tool.name}.${key}`);
+          assert.ok(Object.keys(rule.items.properties).length <= ROWS[`${tool.name}.${key}`], `${tool.name}.${key}`);
           rule.items.required.forEach((inner) => assert.ok(Object.hasOwn(rule.items.properties, inner)));
           Object.entries(rule.items.properties).forEach(([inner, innerRule]) => {
             assert.match(inner, /^[a-z_]+$/);
@@ -103,15 +106,15 @@ test("no tool has an argument that names a file to write", () => {
 test("list_files lists the sample files", () => {
   const outcome = call("list_files", {});
   assert.equal(outcome.isError, false);
-  assert.match(outcome.text, /^Folder: \.\nData files: 10 \(\.csv, \.tsv and \.txt\)\n/);
-  assert.deepEqual(outcome.data.files.map((file) => file.path), ["accounts.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv"]);
-  assert.equal(outcome.data.total, 10);
+  assert.match(outcome.text, /^Folder: \.\nData files: 14 \(\.csv, \.tsv and \.txt\)\n/);
+  assert.deepEqual(outcome.data.files.map((file) => file.path), ["accounts.csv", "commission-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "export-after.csv", "export-before.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "renewals.csv", "routed-leads.csv"]);
+  assert.equal(outcome.data.total, 14);
   assert.ok(!outcome.text.includes("rubric.json"));
   assert.ok(!outcome.text.includes("routing-rules.json"));
   const capped = call("list_files", { limit: 2 });
   assert.equal(capped.data.files.length, 2);
-  assert.equal(capped.data.filesNotShown, 8);
-  assert.match(capped.text, /Capped: 8 more files are not shown\./);
+  assert.equal(capped.data.filesNotShown, 12);
+  assert.match(capped.text, /Capped: 12 more files are not shown\./);
   fails("list_files", { limit: 0 }, /limit must be 1 or more/);
   fails("list_files", { limit: 501 }, /limit must be 500 or less/);
   fails("list_files", { folder: ".." }, /outside the root folder/);

@@ -1,0 +1,15 @@
+rep,amount,date,split,deal
+Ana Okafor,84000,2027-07-08,,Alder Example Co
+Ana Okafor,126500,2027-07-29,,Birch Example Co
+Ana Okafor,61333.33,2027-08-17,50,Cedar Example Co
+Ana Okafor,98000,2027-09-21,,Dogwood Example Co
+Ben Castillo,52000,2027-07-15,,Elm Example Co
+Ben Castillo,44000,2027-09-02,,Fir Example Co
+Chidi Larsen,310000,2027-07-06,,Ginkgo Example Co
+Chidi Larsen,225000,2027-08-11,,Hazel Example Co
+Chidi Larsen,225000,2027-09-24,,Ivy Example Co
+Dana Whitfield,61333.33,2027-08-17,50,Cedar Example Co
+Dana Whitfield,92000,2027-07-20,,Juniper Example Co
+Dana Whitfield,78500,2027-08-30,,Koa Example Co
+Dana Whitfield,-13500,2027-09-09,,Clawback: Larch Example Co
+Eli Novak,45000,2027-09-16,,Maple Example Co

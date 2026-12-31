@@ -345,4 +345,4 @@ function report(shown, table, result, limit, dayFirst) {
   return { lines, data };
 }
 
-module.exports = { analyse, report, workedUntil, duration, summarize };
+module.exports = { analyse, report, workedUntil, duration, summarize, CREATED, RESPONDED, MINUTES };

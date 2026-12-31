@@ -1,4 +1,4 @@
-// Ported from the tests of GTM MCP Server 0.6.0. Only the paths differ.
+// Ported from the tests of GTM MCP Server 0.7.0. Only the paths differ.
 // Pins what this server shares with the scripts in GTM Agent Skills: the
 // header names each check guesses a column from, the words that mean won,
 // lost and closed, and small worked examples. The same lists and the same
