@@ -5,14 +5,14 @@
       "name": "GTM MCP Server",
       "repository": "https://github.com/shenrydev/gtmmcpserver",
       "version": "0.7.0",
-      "commit": "25742ebdf3a60013ae90422c02533bb9a9e6fa64",
+      "commit": "a5812194519dd2ec8c9e3241c84070c7c2630016",
       "copied": "bin, lib, sample, package.json and LICENSE, into server/"
     },
     "skills": {
       "name": "GTM Agent Skills",
       "repository": "https://github.com/shenrydev/gtm-agent-skills",
       "version": "0.7.0",
-      "commit": "e0e9634333be22279b6a323b39a9ed284b73d897",
+      "commit": "46ac0aa2a5e410a1c75c208f3a6747f4fd4c823a",
       "copied": "the scripts and sample folders of each skill, into skills/. The SKILL.md files are adapted for the plugin and are not listed."
     },
     "sample": {
@@ -42,7 +42,7 @@
     "server/LICENSE": "99dd75d9661ed7072d34317c0ad3440a06e21edfabfeb07a487bacab50319023",
     "server/bin/gtm-mcp.js": "bc4dc52983eab309974dfbe20a7bcd8733eb8dd562b3793ead5adc3465d9efa9",
     "server/lib/capacity-plan.js": "c57d8a4be066490108b780a8944208578659995fb2cec346a67361cdbcb9f997",
-    "server/lib/commission-plan.js": "3f459d0f66452205402481c23b86619376a736835cba789562d340cef0714781",
+    "server/lib/commission-plan.js": "c34be473d12793958284aaf051832a1f3465679a31f7ea35c0b785c149e6ced8",
     "server/lib/common.js": "ebfa4a3229251189aed7298b55b1cd627073118670b6f03aa1bb33f347a877f4",
     "server/lib/coverage.js": "4457954287a1b50e74d5ccb4bab9e2bc48ccf19258691961dcd6a098dbf61341",
     "server/lib/csv.js": "a32fbab43de516cfe94e622d33b54874524e33a41bf95d0dc948f43e1dcc270c",
@@ -141,7 +141,7 @@
     "skills/sales-capacity/scripts/csv.js": "75505c3f9462321340760379c351d6a93eaa9629d3b30a21f61f29edcc11683a",
     "skills/sales-commission/sample/deals.csv": "e73bce4cb33643f1e787a558616c5f1e0c5a4145e2163ca4adbae646cfcdf54e",
     "skills/sales-commission/sample/plan.json": "703a3cd6b1b6c78ad3ab656dd57457108db70201f540d9b089d1a37056f6d0ce",
-    "skills/sales-commission/scripts/commission-plan.js": "3f459d0f66452205402481c23b86619376a736835cba789562d340cef0714781",
+    "skills/sales-commission/scripts/commission-plan.js": "c34be473d12793958284aaf051832a1f3465679a31f7ea35c0b785c149e6ced8",
     "skills/sales-commission/scripts/commission.js": "cec9947e5a4248c75d4164257f7b50c7846e365852f9fe3807dd771f91b047cf",
     "skills/sales-commission/scripts/common.js": "e325b684bbc3622b58a327b259b69f853363fb268be72a5d7a7c01e8dbbfb05c",
     "skills/sales-commission/scripts/csv.js": "75505c3f9462321340760379c351d6a93eaa9629d3b30a21f61f29edcc11683a",

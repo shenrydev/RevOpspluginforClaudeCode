@@ -290,3 +290,18 @@ test("renewals: hostile cells are cleaned and a huge cell is cut", (t) => {
   assert.deepEqual([outcome.data.inTheWindow.rows, outcome.data.inTheWindow.amount, outcome.data.couldNotReadTheRenewalDate.rows], [2, 15, 1]);
   assert.equal({}.polluted, undefined);
 });
+
+test("sales_commission keeps a rep below the threshold with bookings below zero out of the team's amount not paid", () => {
+  const terms = { on_target_commission: 10000, threshold: 90, reps: [{ name: "Ana", quota: 100000 }, { name: "Ben", quota: 100000 }] };
+  const outcome = call("sales_commission", Object.assign({ deals: [{ rep: "Ana", amount: 80000 }, { rep: "Ben", amount: -200 }] }, terms), null);
+  assert.equal(outcome.isError, false, outcome.text);
+  assert.equal(outcome.data.team.notPaid, 8000);
+  assert.equal(outcome.data.team.notCharged, 20);
+  assert.equal(outcome.data.team.commissionFromTheTiers, 7980);
+  const team = outcome.text.split("\n").find((line) => line.startsWith("Team, 2 reps"));
+  assert.match(team, / {2}\$8,000 not paid\. -\$20 below the threshold not charged {2}/);
+  assert.doesNotMatch(outcome.text, /\$7,980 not paid/);
+  // The sample has no such rep: the key is there and holds 0.
+  const sample = call("sales_commission", withFile());
+  assert.deepEqual([sample.data.team.notPaid, sample.data.team.notCharged], [26700, 0]);
+});

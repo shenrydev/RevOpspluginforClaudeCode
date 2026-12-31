@@ -8,7 +8,7 @@ const path = require("node:path");
 const COMMISSION_FILE = path.join(__dirname, "..", "..", "skills", "sales-commission", "scripts", "commission-plan.js");
 const DIFF_FILE = path.join(__dirname, "..", "..", "skills", "snapshot-diff", "scripts", "export-diff.js");
 const CALENDAR_FILE = path.join(__dirname, "..", "..", "skills", "renewal-calendar", "scripts", "renewal-calendar.js");
-const COMMISSION_HASH = "3f459d0f66452205402481c23b86619376a736835cba789562d340cef0714781";
+const COMMISSION_HASH = "c34be473d12793958284aaf051832a1f3465679a31f7ea35c0b785c149e6ced8";
 const DIFF_HASH = "019d724487cbd5852a8d78274c958e6944cd3723dd71da612a6b037328f09d53";
 const CALENDAR_HASH = "9c3dc37a1a17a2a68101eae8ad85e838f8108a6f173435cdc4053792a064c86c";
 
@@ -109,6 +109,7 @@ test("sales commission: the example gives the Sales Commission Calculator's publ
     attainmentPercent: 101.99,
     commissionFromTheTiers: 117630,
     notPaid: 26700,
+    notCharged: 0,
     commission: 90930,
     topUps: 14000,
     writtenOff: 8000,
@@ -761,4 +762,30 @@ test("renewal calendar: cents are read from the text, and more than two decimal 
   assert.deepEqual(data.inTheWindow.list.map((row) => row.amountRead), ["not read", "read"]);
   assert.ok(lines.includes("In the window, 0 renewals have no amount and 1 has an amount that could not be read. They are counted with no amount."), lines.join("\n"));
   assert.ok(lines.some((line) => /^ {2}row 2 .*\(amount not read\)$/.test(line)));
+});
+
+test("sales commission: a rep below the threshold with bookings below zero does not lower the team's amount not paid", () => {
+  const plan = () => commission.check({ on_target_commission: 10000, threshold: 90, reps: [{ name: "Ana", quota: 100000 }, { name: "Ben", quota: 100000 }] });
+  const both = commission.report(commission.calculate(plan(), commission.dealsFromRows([{ rep: "Ana", amount: 80000 }, { rep: "Ben", amount: -200 }])));
+  assert.deepEqual(both.data.reps.map((rep) => [rep.commissionFromTheTiers, rep.commission, rep.belowThreshold]), [[8000, 0, true], [-20, 0, true]]);
+  assert.equal(both.data.team.commissionFromTheTiers, 7980);
+  assert.equal(both.data.team.notPaid, 8000);
+  assert.equal(both.data.team.notCharged, 20);
+  const teamLine = (lines) => lines.find((line) => line.startsWith("Team, 2 reps"));
+  assert.match(teamLine(both.lines), / {2}\$8,000 not paid\. -\$20 below the threshold not charged {2}/);
+  assert.doesNotMatch(both.lines.join("\n"), /\$7,980 not paid/);
+  assert.doesNotMatch(both.lines.join("\n"), /-\$?[\d,.]+ not paid/);
+  // Alone, such a rep leaves the team with nothing not paid.
+  const alone = commission.report(commission.calculate(plan(), commission.dealsFromRows([{ rep: "Ben", amount: -200 }])));
+  assert.deepEqual([alone.data.team.notPaid, alone.data.team.notCharged], [0, 20]);
+  assert.match(teamLine(alone.lines), / {2}-\$20 below the threshold not charged {2}/);
+  assert.doesNotMatch(teamLine(alone.lines), /not paid/);
+  // A cap and a threshold with bookings above zero count as before, and nothing is called not charged.
+  const example = payOf(PLAN);
+  assert.deepEqual([example.data.team.notPaid, example.data.team.notCharged], [26700, 0]);
+  assert.match(example.lines.find((line) => line.startsWith("Team, 5 reps")), / {2}\$26,700 not paid {2}/);
+  assert.doesNotMatch(example.lines.join("\n"), /not charged/);
+  // With no threshold, commission below zero is carried, so nothing is not paid and nothing is not charged.
+  const open = commission.report(commission.calculate(commission.check({ on_target_commission: 10000, reps: [{ name: "Ben", quota: 100000 }] }), commission.dealsFromRows([{ rep: "Ben", amount: -200 }])));
+  assert.deepEqual([open.data.team.notPaid, open.data.team.notCharged, open.data.team.balanceCarriedForward], [0, 0, 20]);
 });

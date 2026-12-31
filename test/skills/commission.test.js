@@ -150,3 +150,21 @@ test("the script works from the command line and reads no clock", () => {
   const code = fs.readFileSync(script, "utf8");
   assert.doesNotMatch(code, /\bDate\b|localToday|--today/);
 });
+
+test("a rep below the threshold with bookings below zero does not lower the team's amount not paid, in the report and in --json", (t) => {
+  const dir = tempDir(t);
+  const planFile = write(dir, "plan.json", { on_target_commission: 10000, threshold: 90, reps: [{ name: "Ana", quota: 100000 }, { name: "Ben", quota: 100000 }] });
+  const dealsFile = write(dir, "deals.csv", "rep,amount\nAna,80000\nBen,-200\n");
+  const result = commission(dealsFile, "--plan", planFile);
+  assert.equal(result.code, 0, result.err);
+  const team = result.out.split("\n").find((line) => line.startsWith("Team, 2 reps"));
+  assert.match(team, / {2}\$8,000 not paid\. -\$20 below the threshold not charged {2}/);
+  assert.doesNotMatch(result.out, /\$7,980 not paid/);
+  const data = JSON.parse(commission(dealsFile, "--plan", planFile, "--json").out);
+  assert.equal(data.team.notPaid, 8000);
+  assert.equal(data.team.notCharged, 20);
+  assert.equal(data.team.commissionFromTheTiers, 7980);
+  // The sample has no such rep: the key is there and holds 0.
+  const sample = JSON.parse(commission(deals, "--plan", plan, "--json").out);
+  assert.deepEqual([sample.team.notPaid, sample.team.notCharged], [26700, 0]);
+});

@@ -610,7 +610,12 @@ function calculate(plan, deals) {
     clawed: sum((rep) => rep.clawed),
     bookings: sum((rep) => rep.bookings),
     tierTotal: sum((rep) => rep.earned.tierTotal),
-    notPaid: sum((rep) => rep.earned.tierTotal - rep.commission),
+    // What the threshold and the cap took off, rep by rep. A rep below the
+    // threshold with bookings below zero has nothing taken off and nothing
+    // charged, so that rep never lowers this figure. What was not charged
+    // is held on its own, as an amount above zero.
+    notPaid: sum((rep) => (rep.earned.tierTotal > rep.commission ? rep.earned.tierTotal - rep.commission : 0n)),
+    notCharged: sum((rep) => (rep.earned.below && rep.earned.tierTotal < 0n ? -rep.earned.tierTotal : 0n)),
     commission: sum((rep) => rep.commission),
     topUp: sum((rep) => rep.settled.topUp),
     forgiven: sum((rep) => rep.settled.forgiven),
@@ -619,7 +624,7 @@ function calculate(plan, deals) {
     closing: sum((rep) => rep.settled.closing),
     payout: sum((rep) => rep.payout),
   };
-  if ([totals.tierTotal, totals.commission, totals.payout, totals.closing, totals.notPaid].some((value) => value > SAFE || value < -SAFE)) throw new PlanError(`The commission of the team is too large to give exactly. It passes ${decimal(SAFE, 2, true)}. Check the quotas, the on-target commission and the deal amounts.`);
+  if ([totals.tierTotal, totals.commission, totals.payout, totals.closing, totals.notPaid, totals.notCharged].some((value) => value > SAFE || value < -SAFE)) throw new PlanError(`The commission of the team is too large to give exactly. It passes ${decimal(SAFE, 2, true)}. Check the quotas, the on-target commission and the deal amounts.`);
   return { plan, deals, reps, totals, notInPlan };
 }
 
@@ -706,10 +711,14 @@ function report(result, limit) {
   out(`By rep, ${method}`);
   const repRows = [["Rep", "Quota", "Bookings", "Attainment", "From the tiers", "Threshold or cap", "Commission", "Draw and balance", "Payout", "Effective rate"]];
   reps.forEach((rep) => repRows.push([rep.name, M(rep.quota), M(rep.bookings), share(rep.bookings, rep.quota).text, M(rep.earned.tierTotal), changed(rep), M(rep.commission), drawn(rep), M(rep.payout), effective(rep) === null ? "n/a" : effective(rep).text]));
+  // What the threshold and the cap did to the team, in words.
+  const teamChanged = [];
+  if (totals.notPaid > 0n) teamChanged.push(`${M(totals.notPaid)} not paid`);
+  if (totals.notCharged > 0n) teamChanged.push(`${M(-totals.notCharged)} below the threshold not charged`);
   const teamDraw = [];
   if (totals.topUp > 0n) teamDraw.push(`Top-ups ${M(totals.topUp)}`);
   if (totals.recovered > 0n) teamDraw.push(`recovered ${M(totals.recovered)}`);
-  repRows.push([`Team, ${plural(totals.reps, "rep", "reps")}`, M(totals.quota), M(totals.bookings), teamShare.text, M(totals.tierTotal), totals.notPaid > 0n ? `${M(totals.notPaid)} not paid` : "None", M(totals.commission), teamDraw.length === 0 ? "None" : teamDraw.join(", "), M(totals.payout), cost === null ? "n/a" : cost.text]);
+  repRows.push([`Team, ${plural(totals.reps, "rep", "reps")}`, M(totals.quota), M(totals.bookings), teamShare.text, M(totals.tierTotal), teamChanged.length === 0 ? "None" : teamChanged.join(". "), M(totals.commission), teamDraw.length === 0 ? "None" : teamDraw.join(", "), M(totals.payout), cost === null ? "n/a" : cost.text]);
   table(repRows, [1, 2, 3, 4, 6, 8, 9]).forEach(out);
 
   // The arithmetic for every band, for the first reps.
@@ -783,6 +792,7 @@ function report(result, limit) {
       attainmentPercent: hundredths(teamShare.hundredths),
       commissionFromTheTiers: units(totals.tierTotal),
       notPaid: units(totals.notPaid),
+      notCharged: units(totals.notCharged),
       commission: units(totals.commission),
       topUps: units(totals.topUp),
       writtenOff: units(totals.forgiven),
