@@ -2,11 +2,12 @@
 
 This plugin works on CRM exports, lead lists and campaign links. That is customer data. The code is built so that data is not sent anywhere by the plugin, and the instructions are written so an agent does not do anything you did not ask for.
 
-There are three kinds of thing in this repository, and they carry different risks:
+There are four kinds of thing in this repository, and they carry different risks:
 
-- **The MCP server.** One Node program under `server/`, with eighteen tools. What it can do is fixed by its code, and tests check it. It only reads.
-- **Scripts.** Fifteen small Node programs under `skills/`. What they can do is fixed by their code, and tests check it. They write a file only when asked.
-- **Instructions.** Twenty `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **The MCP server.** One Node program under `server/`, with twenty-two tools. What it can do is fixed by its code, and tests check it. It only reads.
+- **Scripts.** Eighteen small Node programs under `skills/`, copied from GTM Agent Skills. What they can do is fixed by their code, and tests check it. They write a file only when asked.
+- **The doctor.** One small Node program, `skills/doctor/scripts/doctor.js`, written for this plugin. It checks the setup. It only reads, and tests check that too.
+- **Instructions.** Twenty-four `SKILL.md` files and one agent file. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the plugin does and does not contain
 
@@ -27,6 +28,9 @@ There are three kinds of thing in this repository, and they carry different risk
 - Links in a file are read as text. It has no code that could open one.
 - Four tools, `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv`, read no file at all. They work on the arguments they are given.
 - `sales_capacity` and `cac_payback_ltv` take numbers, a few names to show, and rows with a fixed list of keys. An argument or a row key they do not know is refused. No argument is used as a file name.
+- `sales_commission` reads one file of deals, or no file at all when the deals are given as `deals`, a list of at most 100 rows. The plan is arguments with a fixed list of keys, at the top and in every rep, tier and deal row. An unknown key is refused.
+- `compare_exports` reads two files, both inside the exports folder. `before` goes through the same guard as `file`.
+- `renewals` reads one file. `suggest_mapping` reads one file and uses its headers only.
 - `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap, and the name and web address of a free tool beside some of them. That is text for a person to weigh, and the result says so in its text and in the `note` field of its structured data. The scorecard script says the same under its plan heading and in its JSON as `firstStepsNote`. Nothing opens the address.
 
 ## What the scripts do with your file
@@ -34,10 +38,25 @@ There are three kinds of thing in this repository, and they carry different risk
 - A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else. For `reverse-funnel.js` that file is a small list of stages and rates, and for `scorecard.js` it is a list of answers. For `capacity.js` and `cac-ltv.js` it is a small JSON file of numbers, of at most 64 KB, in which only a fixed list of keys is allowed.
 - `scorecard.js` also loads `questions.js` from its own folder. That file holds the thirty questions as data and loads nothing. Like the tool, the script prints the web address of a free tool beside some gaps, as text.
 - `capacity.js` also loads `capacity-plan.js`, and `cac-ltv.js` also loads `ltv-model.js`, each from its own folder. Those two files hold the math and load nothing. Each is the same file, byte for byte, as the copy in `server/lib/`, so the script and the tool give the same answer on the same numbers.
+- The same holds for the three newest scripts. `commission.js` loads `commission-plan.js`, `diff.js` loads `export-diff.js` and `renewals.js` loads `renewal-calendar.js`. Each of those three files loads nothing, touches no file, and is the same file, byte for byte, as the copy in `server/lib/`.
+- `commission.js` reads two files you name: the deals and the plan, a JSON file of at most 64 KB in which only a fixed list of keys is allowed. `diff.js` reads two files you name: the newer export and the older one.
 - It never changes a file it reads.
 - It writes a file only when you pass `--out`, and only to the path you give.
 - It will not replace a file that already exists unless you pass `--force`.
 - Saved files are created so that only your user account can read them.
+
+## What the doctor does
+
+`skills/doctor/scripts/doctor.js` is the one program in this plugin that is not a copy from an upstream project, so it is not in `upstream.json`. The same code rules apply to it, and tests hold it to them.
+
+- It only reads. It has no call that writes, renames or deletes a file, and it changes no setting.
+- It loads Node's file system and path modules, and six files of the bundled server. Nothing else. A test lists them by name.
+- Its file system calls are two read calls, `readdirSync` and `readFileSync`. It lists the exports folder to find `.json` files, and reads the plugin's own three settings files and the server's start file, to see that it is there. Every file inside the exports folder is read through the server's guard, under the server's 64 KB limit for a rules file.
+- It reads no row of any export. For data files it counts names. For `.json` files it checks that each is valid JSON, and says whether the server would take it as a rubric or as routing rules.
+- It starts no other program and opens no network connection. To check the server it runs the server's own code inside its own process, over the server's line transport, with the three opening messages of an MCP client.
+- It follows no link when it looks for `.json` files, and skips hidden folders and `node_modules`.
+- A file name is cleaned of control characters before it is printed, the same way the server cleans text.
+- It takes one argument, the exports folder. The skill tells the agent to pass it in single quotes and to stop and ask when it holds a single quote, a backtick or a dollar sign.
 
 ## How to check this yourself
 
@@ -45,8 +64,8 @@ There are three kinds of thing in this repository, and they carry different risk
 2. **No bundled packages.** Search the repository for a folder named `node_modules`. There is none.
 3. **No install scripts.** Open `package.json` and `server/package.json`. Neither lists dependencies, and neither has an install script.
 4. **What starts the server.** Open `.mcp.json`. It has one entry, with one command and three arguments.
-5. **No network.** Search `server/` and `skills/` for `require(`. The server loads Node's file system and path modules in `server/lib/files.js`, and its own files. The scripts load the file system and path modules in `common.js`, and their own files. Nothing loads `http`, `https`, `net`, `dns`, `child_process` or `vm`.
-6. **Read-only server.** Search `server/` for `fs.`. Every call is in `server/lib/files.js`, and each one reads.
+5. **No network.** Search `server/` and `skills/` for `require(`. The server loads Node's file system and path modules in `server/lib/files.js`, and its own files. The scripts load the file system and path modules in `common.js`, and their own files. The doctor loads the same two modules and six files of the server. Nothing loads `http`, `https`, `net`, `dns`, `child_process` or `vm`.
+6. **Read-only server.** Search `server/` for `fs.`. Every call is in `server/lib/files.js`, and each one reads. Search `skills/doctor/` for `fs.` too. There are four calls, and each one reads.
 7. **The copies are the originals.** `upstream.json` names the upstream repository and commit for the server and for the scripts, and lists the SHA-256 of every copied file. Compare them with your own copy of those repositories:
 
 ```bash
@@ -79,6 +98,9 @@ node skills/pipeline-hygiene/scripts/pipeline.js sample/opportunities.csv --toda
 | A rubric or rules file that does more than it should | Both are checked strictly. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. |
 | An ignore list used to do more than ignore | `ignore_values` in `find_duplicates` and `explain_match` holds text to compare and nothing else: at most 100 values of at most 200 characters each. A value is never used as a file name, a pattern or a property name, and it is not repeated in the result. |
 | An answers list used to do more than answer | `answers` in `systems_scorecard` may hold only the thirty question ids, each with one of six fixed values. An unknown key is refused, and the checked answers are copied into an object with no prototype. |
+| A commission plan used to do more than describe a plan | `commission.js` and the `sales_commission` tool check every key against a fixed list, in the plan and in every rep, tier and deal row, so `__proto__` and any unknown key are refused by name. A rep's name is matched as text, kept in a map and never used as a property name or a file name. A plan file over 64 KB is refused, and so is a list of more than 100 deal rows or 50 reps. |
+| A comparison pointed at a file outside the folder | Both arguments of `compare_exports` go through the one guard in `server/lib/files.js`. A record ID is compared as text and kept in a map. A changed cell is shown cleaned of control characters, like every other value. |
+| A setup check that changes something | The doctor has two file system calls, both reads, and no call that writes. It starts no other program and loads no network module. A test fails if it gains a write call, a new module, or a file system call that is not on its list. |
 | A plan or a numbers file used to do more than give numbers | `capacity.js` and `cac-ltv.js` check every key against a fixed list, at the top and in every row, so `__proto__` and any unknown key are refused by name, and a file over 64 KB is refused. The file they save with `--out` holds months and numbers only, so no text from the input reaches it. The `sales_capacity` and `cac_payback_ltv` tools check their arguments the same way. |
 | A result that sends someone to an unexpected address | The only web addresses in a tool result or a script's output are the fixed pages of free tools in the two `questions.js` files, shown beside some scorecard gaps. A test checks that each one is a page under `seankhenry.com/tools/`. No address is built from an argument or a file, and nothing opens one. |
 | Running text as code | The server and the scripts have no `eval`, build no functions from text, and start no other programs. |
@@ -104,6 +126,9 @@ Tests in the `test` folder check these on every change, so a later edit cannot q
 - Nothing here checks that the data in a file is true.
 - The forecast check looks at record keeping. Its output is not a forecast.
 - Pipeline coverage and the reverse funnel are arithmetic on numbers you give: a target, a win rate, conversion rates, a cycle length. Nothing checks that those numbers are right, and an expected landing or a count of leads is not a forecast.
+- Sales commission is arithmetic on the plan and the deals you give. Nothing checks that the plan file matches the signed plan or that every deal is in the file. It is not payroll, tax or legal advice.
+- A comparison of two exports says what differs between two files. It cannot say why, who changed a record, or whether a change is right. The renewal calendar reads the dates in the file and cannot tell whether a past date means renewed or lapsed.
+- The doctor checks that the plugin can run. It does not check your data, your Claude Code permission settings, or whether Claude Code started the MCP server in your session.
 - Sales capacity and CAC payback and LTV are arithmetic on numbers you give too: a quota, an attainment, a ramp, spend, churn. Nothing checks that those numbers are right. A capacity figure is not a forecast, and neither check holds a benchmark or says what a good figure is.
 - The scorecard scores the answers it is given. It cannot tell whether they are true, and its levels compare you with no other company.
 - The funnel conversion and sales cycle checks count records as the file holds them. A rate or a number of days is not a prediction, and a wrong stage order gives wrong rates with nothing to show it.
@@ -117,7 +142,7 @@ How this plugin is built so you can tell it apart:
 - **One source.** The only official copy is `github.com/shenrydev/RevOpspluginforClaudeCode`, and the only official marketplace entry is `revops@shenrydev-gtm` from that repository. It is not published to a package registry, and I have not listed it on any plugin or skills directory. A copy anywhere else is not mine, whatever it is called.
 - **No `node_modules`, anywhere.** If a copy of this plugin has one, do not run it.
 - **No hooks.** If a copy has a `hooks` folder or a hook in its manifest, it is not this plugin.
-- **Each skill folder holds only `SKILL.md`, `scripts/` and `sample/`.** No setup step, no install step, no script that runs on its own.
+- **Each skill folder holds only `SKILL.md`, `scripts/` and `sample/`.** The `doctor` folder holds `SKILL.md` and one script. No setup step, no install step, no script that runs on its own.
 - **Every script is plain JavaScript you can read.** No minified code, no encoded text, no `eval`, no `vm`, no child processes, no network.
 - **`SKILL.md` front matter has two fields:** `name` and `description`. The agent file has three: `name`, `description` and `tools`.
 - **Tests hold all of this in place.** `node --test` fails if any of the above stops being true.

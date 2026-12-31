@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+
+Commission, a comparison of two exports and a renewal calendar, as skills and as tools, a week over week comparison in the weekly review, and a doctor command. The plugin now has twenty-four skills, each one a slash command, eighteen copied scripts, one script of its own and twenty-two read-only tools.
+
+- The bundled server moves to GTM MCP Server 0.7.0, with four new tools. `sales_commission` works out what each rep is paid under a commission plan you give, in exact cents, from deals in a file or a list of at most 100 deal rows. `compare_exports` compares two exports of the same records by a record ID column and lists the records added, removed and changed. `renewals` lays out the renewals in an export of accounts by month, with the ones inside a notice period you give. `suggest_mapping` reads the headers of one file and says which column each tool would use and which tools the file does not fit.
+- The copied skills move to GTM Agent Skills 0.7.0, with three new skills, `sales-commission`, `snapshot-diff` and `renewal-calendar`. Each has a script and a sample. Their instruction files are adapted for the plugin like the others: the script runs from the skill folder, each names its matching tool, and each lists where the script and the tool differ, with the numbers the samples give.
+- Each of the three new skills keeps its logic in one file beside its script: `commission-plan.js`, `export-diff.js` and `renewal-calendar.js`. Each is the same file, byte for byte, as the copy in `server/lib/`, and a test holds them equal. On the made-up sample deals the commission script and tool both pay $101,930 on $1,427,833.34 of bookings with marginal tiers, and $111,930 with retroactive tiers. The diff script and tool both report 2 records added, 2 removed, 6 changed and 4 unchanged. The renewals script and tool both count 15 renewals in the window as of 2027-02-15.
+- Where a script and its tool differ is written down in the README, the skills and the agent. The renewals script falls back to the machine's date when `--today` is left out, and the tool requires `as_of`: on the sample the script run on 2026-12-31 with no date counts 14 renewals where both count 15 as of 2027-02-15. The commission tool takes the deals as a list as well as a file, and a list of 101 rows is refused. The compare tool lists at most 50 records of each kind and saves nothing.
+- The `weekly-revops-review` skill gains an optional week over week comparison. Give it last week's export of one of this week's files and it calls `compare_exports` and lists the records added, removed and changed, and the columns that changed most. It never says whether a change is good or bad, and it never picks last week's file itself. When no earlier file is given, the summary says "Week over week comparison: not run." with the reason. The summary now has eleven parts: the comparison is part 9, the top actions part 10 and what was not checked part 11.
+- New skill `doctor`, the command `/revops:doctor`. It runs one script, `skills/doctor/scripts/doctor.js`, that reports pass or fail in plain words for six checks: the Node version, the exports folder, its data files, its rules and rubric files, the plugin's own settings files, and the bundled server starting and listing its tools. It only reads, uses no network and starts no other program. The exit code is 0 when every check passed, 1 when one failed and 2 when it could not run. It is the first program in the plugin that is not a copy, so it is not in `upstream.json`, and the security tests hold it to its own short list of modules and read calls.
+- The `explain-my-export` skill and the `revops-analyst` agent know the new checks and the `suggest_mapping` tool.
+- Four new sample files, copied from the server: `commission-deals.csv`, `export-before.csv`, `export-after.csv` and `renewals.csv`. The sample folder now holds eighteen files.
+- `upstream.json` records the new commits, the new versions and the SHA-256 of every new or changed file: 150 files, of which 29 are new and 6 changed. The copy of `lib/match.js` is unchanged.
+- The README table of other tools gains the Sales Commission Calculator.
+- Still no dependencies, no hooks and no network code. The server still writes nothing.
+
+Nothing changes in the results of the checks that were already there. The only changed copies of existing code are the server's start file and package file, its tool list, and three files that now share their header names with the new mapping tool.
+
 ## 0.5.0
 
 Commands for capacity and unit economics, as skills and as tools. The plugin now has twenty skills, fifteen scripts and eighteen read-only tools.

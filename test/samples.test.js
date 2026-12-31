@@ -3,6 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const fs = require("node:fs");
+const os = require("node:os");
 const { spawn } = require("node:child_process");
 const h = require("./helpers.js");
 
@@ -23,6 +25,12 @@ const ANSWERS = require("../server/lib/questions.js").EXAMPLE;
 // The plan and the numbers the two calculators are tried with: the sample file of each skill, given to the tool as its arguments.
 const PLAN = h.readJson("skills/sales-capacity/sample/capacity-plan.json");
 const NUMBERS = h.readJson("skills/cac-payback-ltv/sample/unit-economics.json");
+// The commission plan, the two exports and the renewals file the three newest checks are tried with.
+// The plan is the sample of the skill, given to the tool as its arguments. Every name and amount in it is made up.
+const COMMISSION_PLAN = h.readJson("skills/sales-commission/sample/plan.json");
+const COMMISSION = Object.assign({ file: "commission-deals.csv" }, COMMISSION_PLAN);
+const COMPARE = { file: "export-after.csv", before: "export-before.csv", ignore_columns: ["Modified"] };
+const RENEWALS = { file: "renewals.csv", as_of: "2027-02-15", notice_days: 60 };
 
 function call(name, args) {
   const logged = [];
@@ -52,7 +60,27 @@ function onAnotherDay(work) {
   }
 }
 
-test("the fifteen skill scripts give stable numbers on the sample folder", () => {
+// Runs something with the clock held at noon on one day, to show what a script does when it falls back to the machine's date.
+function onTheDay(year, month, day, work) {
+  const RealDate = Date;
+  const fixed = new RealDate(year, month - 1, day, 12, 0, 0).getTime();
+  global.Date = class extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(fixed);
+      else super(...args);
+    }
+    static now() {
+      return fixed;
+    }
+  };
+  try {
+    return work();
+  } finally {
+    global.Date = RealDate;
+  }
+}
+
+test("the eighteen skill scripts give stable numbers on the sample folder", () => {
   const runs = {
     "pipeline-hygiene": [[sample("opportunities.csv"), "--today", TODAY], [/Deals: 18 \(15 open, 3 closed\)/, /Open deals with a problem: 8 of 15 \(53\.3%\)/, /Amount on those deals: 142,500 of 317,750\.5 open/]],
     "forecast-check": [[sample("forecast.csv"), "--today", TODAY, "--period-end", "2026-12-31"], [/Deals: 22 \(20 open, 2 closed\)/, /Commit deals with a problem: 5 of 9 \(55\.6%\)/, /Best case deals with a problem: 3 of 6 \(50\.0%\)/]],
@@ -75,6 +103,18 @@ test("the fifteen skill scripts give stable numbers on the sample folder", () =>
     "gtm-systems-scorecard": [[skillSample("gtm-systems-scorecard", "answers.csv"), "--company", "Larkspur Freight"], [/Questions answered: 30 of 30 \(2 not sure, 1 does not apply\)/, /Overall score: 39%, Ad hoc \(34 of 87 points\)/, /Gaps: 19\./]],
     "sales-capacity": [[skillSample("sales-capacity", "capacity-plan.json")], [/^Answer: Short by \$1,067,281\. You need 3 more hires starting in Mar 2027 \(2\.64 before rounding up\)\.$/m, /^Expected bookings: \$5,732,719$/m, /^ {2}Hire 3: May 2027$/m]],
     "cac-payback-ltv": [[skillSample("cac-payback-ltv", "unit-economics.json")], [/^Answer: CAC \$4,500\. Paid back in 11\.3 months on gross margin\. Lifetime value \$12,111, 2\.7x CAC\.$/m, /Break-even month on the curve +Month 13 /, /Left out: Brand and events \(\$60,000\)\. With every line counted, CAC would be \$5,000\./]],
+    "sales-commission": [
+      [sample("commission-deals.csv"), "--plan", skillSample("sales-commission", "plan.json")],
+      [/^Answer: Total payout \$101,930 on \$1,427,833\.34 of bookings, about 7\.14% of bookings\. 5 reps, marginal tiers\.$/m, /^Deal rows: 14 given, 14 counted, 0 left out, 0 for a rep who is not in the plan$/m, /^Chidi Larsen +\$400,000 +\$760,000 +190% +\$66,300 +Capped at \$52,000: \$14,300 taken off +\$52,000 /m, /^Ben Castillo .*Below the 40% threshold: \$6,400 not paid +\$0 +Draw top-up \$6,000, recoverable +\$6,000 /m],
+    ],
+    "snapshot-diff": [
+      [sample("export-after.csv"), "--before", sample("export-before.csv"), "--ignore", "Modified"],
+      [/^Records: 12 in the older file, 12 in the newer file$/m, /^Added: 2 /m, /^Removed: 2 /m, /^Changed: 6 /m, /^Unchanged: 4$/m, /^Stage +3$/m, /Amount: "31000" became "31,000"/, /Rows with no ID, left out: 0 in the older file, 1 in the newer file\./],
+    ],
+    "renewal-calendar": [
+      [sample("renewals.csv"), "--today", "2027-02-15", "--notice-days", "60"],
+      [/^Rows: 20 \(15 in the window, 1 before the as-of date, 1 after the window, 1 with no renewal date, 2 with a renewal date that could not be read\)$/m, /^Total +15 +624,508\.50$/m, /Inside the notice period given, 60 days, which is a renewal date from 2027-02-15 to 2027-04-16: 6 renewals, 231,508$/m],
+    ],
   };
   assert.deepEqual(Object.keys(runs).sort(), Object.keys(h.SCRIPTS).sort());
   Object.entries(runs).forEach(([name, [argv, expected]]) => {
@@ -94,13 +134,13 @@ test("a script writes nothing unless asked: the sample folder is unchanged after
   const before = h.filesUnder("sample");
   Object.keys(h.SCRIPTS).forEach((name) => h.runScript(name, ["--help"]));
   assert.deepEqual(h.filesUnder("sample"), before);
-  assert.equal(before.length, 14);
+  assert.equal(before.length, 18);
 });
 
-test("the eighteen tools give stable numbers on the sample folder", () => {
+test("the twenty-two tools give stable numbers on the sample folder", () => {
   const listed = call("list_files", {});
-  assert.match(listed, /Data files: 12 \(\.csv, \.tsv and \.txt\)/);
-  ["accounts.csv", "closed-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
+  assert.match(listed, /Data files: 16 \(\.csv, \.tsv and \.txt\)/);
+  ["accounts.csv", "closed-deals.csv", "commission-deals.csv", "export-after.csv", "export-before.csv", "renewals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv", "territory-accounts.csv"].forEach((name) => assert.ok(listed.includes(name), name));
   assert.ok(!listed.includes("rubric.json"));
 
   const preview = call("preview_file", { file: "opportunities.csv", rows: 2 });
@@ -190,6 +230,150 @@ test("the eighteen tools give stable numbers on the sample folder", () => {
   assert.match(economics, /^Answer: CAC \$4,500\. Paid back in 11\.3 months on gross margin\. Lifetime value \$12,111, 2\.7x CAC\.$/m);
   assert.match(economics, /Simple revenue payback +9 months /);
   assert.match(economics, /It holds no benchmarks and no targets, and it does not say what a good figure is\./);
+
+  const commission = call("sales_commission", COMMISSION);
+  assert.match(commission, /^Answer: Total payout \$101,930 on \$1,427,833\.34 of bookings, about 7\.14% of bookings\. 5 reps, marginal tiers\.$/m);
+  assert.match(commission, /^Commission, marginal tiers +\$90,930$/m);
+  assert.match(commission, /It is not payroll, tax or legal advice, and the signed plan document is what counts\. It holds no benchmarks/);
+  // The same plan with retroactive tiers and nothing else changed. The highest tier reached pays on all bookings.
+  const retroactive = call("sales_commission", Object.assign({}, COMMISSION, { tiers_pay: "retroactive" }));
+  assert.match(retroactive, /^Answer: Total payout \$111,930 on \$1,427,833\.34 of bookings, about 7\.84% of bookings\. 5 reps, retroactive tiers\.$/m);
+  assert.match(retroactive, /^Ana Okafor +Tier 2: all bookings +\$339,166\.67 +10% /m);
+
+  const compared = call("compare_exports", COMPARE);
+  assert.match(compared, /^Records: 12 in the older file, 12 in the newer file$/m);
+  [/^Added: 2 /m, /^Removed: 2 /m, /^Changed: 6 /m, /^Unchanged: 4$/m, /^Stage +3$/m, /^Left out as asked: Modified$/m].forEach((pattern) => assert.match(compared, pattern));
+  assert.match(compared, /It does not say why anything changed\./);
+
+  const renewing = call("renewals", RENEWALS);
+  assert.match(renewing, /^Rows: 20 \(15 in the window, 1 before the as-of date, 1 after the window, 1 with no renewal date, 2 with a renewal date that could not be read\)$/m);
+  assert.match(renewing, /^Total +15 +624,508\.50$/m);
+  assert.match(renewing, /: 6 renewals, 231,508$/m);
+  assert.match(renewing, /Nothing here says whether a renewal is late, at risk or likely\. The notice period is the one given, and none is assumed\./);
+  // With no notice period there is no notice section, because none is assumed.
+  assert.doesNotMatch(call("renewals", { file: "renewals.csv", as_of: "2027-02-15" }), /Inside the notice period/);
+
+  const mapping = call("suggest_mapping", { file: "renewals.csv" });
+  assert.match(mapping, /^Tools checked: 15 \(7 fit, 7 do not fit, 1 cannot be told from the headers\)$/m);
+  assert.match(mapping, /^Only the headers were read\./m);
+  assert.match(mapping, /^renewals\n {2}account_column: Account \(column 1\)\n {2}renewal_column: Renewal Date \(column 2\)\n {2}amount_column: ARR \(column 3\)$/m);
+});
+
+test("the three newest checks say where the script and the tool differ, with the numbers the samples really give", () => {
+  const agent = h.read("agents/revops-analyst.md");
+  const said = (line, files) => files.forEach((file) => assert.ok((file === "agent" ? agent : file === "readme" ? readme : h.read(`skills/${file}/SKILL.md`)).includes(line), `${file}: ${line}`));
+  const linesOf = (text) => text.split("\n");
+
+  // Commission. The math is one file in both, so the reports differ only in how they name what was read.
+  const script = h.runScript("sales-commission", [sample("commission-deals.csv"), "--plan", skillSample("sales-commission", "plan.json")]);
+  assert.equal(script.code, 0, script.err);
+  const tool = call("sales_commission", COMMISSION);
+  assert.match(linesOf(script.out)[0], /^File: /);
+  assert.match(linesOf(script.out)[1], /^Plan file: /);
+  assert.equal(linesOf(tool)[0], "File: commission-deals.csv");
+  assert.doesNotMatch(tool, /^Plan file: /m);
+  assert.equal(linesOf(script.out).slice(2).join("\n"), linesOf(tool).slice(1).join("\n"));
+  // The same 14 deals given as a list: no file is read, two lines change, and the payout is the same.
+  const rows = require("../server/lib/csv.js").parse(fs.readFileSync(sample("commission-deals.csv"), "utf8")).rows;
+  assert.equal(rows.length, 14);
+  const deals = rows.map(([rep, amount, date, split, deal]) => Object.assign({ rep, amount: Number(amount), date, deal }, split === "" ? {} : { split: Number(split) }));
+  const inline = call("sales_commission", Object.assign({ deals }, COMMISSION_PLAN));
+  assert.deepEqual(linesOf(inline).filter((line) => !linesOf(tool).includes(line)), ["Deals: given as a list, not read from a file"]);
+  assert.deepEqual(linesOf(tool).filter((line) => !linesOf(inline).includes(line)), ["File: commission-deals.csv", "Columns used: rep (rep), amount (amount), split (split), date (date), deal (deal)"]);
+  assert.match(inline, /^Answer: Total payout \$101,930 on \$1,427,833\.34 of bookings/m);
+  const refused = (name, args, pattern) => {
+    const outcome = tools.call(tools.find(name), openRoot(sampleDir), args, () => {});
+    assert.equal(outcome.isError, true, `${name} ${JSON.stringify(args).slice(0, 200)}`);
+    assert.match(outcome.text, pattern);
+    assert.equal(outcome.data, null);
+  };
+  refused("sales_commission", Object.assign({ deals: Array.from({ length: 101 }, () => deals[0]) }, COMMISSION_PLAN), /deals can hold at most 100 items\./);
+  refused("sales_commission", Object.assign({ deals }, COMMISSION), /One of the two, not both\./);
+  refused("sales_commission", COMMISSION_PLAN, /One of the two, not both\./);
+  // Retroactive tiers, as a script on a plan file written for the test and as a tool. Both pay the same.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "revops-plan-"));
+  try {
+    const plan = path.join(dir, "retroactive.json");
+    fs.writeFileSync(plan, JSON.stringify(Object.assign({}, COMMISSION_PLAN, { tiers_pay: "retroactive" })));
+    const paid = h.runScript("sales-commission", [sample("commission-deals.csv"), "--plan", plan]);
+    assert.equal(paid.code, 0, paid.err);
+    assert.match(paid.out, /^Answer: Total payout \$111,930 on \$1,427,833\.34 of bookings/m);
+    assert.equal(linesOf(paid.out).slice(2).join("\n"), linesOf(call("sales_commission", Object.assign({}, COMMISSION, { tiers_pay: "retroactive" }))).slice(1).join("\n"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  // The choice is never made for the user.
+  refused("sales_commission", Object.fromEntries(Object.entries(COMMISSION).filter((pair) => pair[0] !== "tiers_pay")), /tiers_pay is needed when there is more than one tier: marginal or retroactive\./);
+  said("On the sample both pay $101,930 on $1,427,833.34 of bookings with marginal tiers. With `tiers_pay` changed to retroactive and nothing else, both pay $111,930.", ["sales-commission"]);
+  said('Given the 14 sample deals as `deals`, the tool prints "Deals: given as a list, not read from a file" in place of the "File" and "Columns used" lines, pays the same $101,930, and refuses a list of 101 rows.', ["sales-commission"]);
+  said("both pay $101,930 with marginal tiers and $111,930 with retroactive tiers", ["agent"]);
+  said("$101,930 with marginal tiers and $111,930 with retroactive tiers on `sample/commission-deals.csv` with the sample plan", ["readme"]);
+  said('"Deals: given as a list, not read from a file"', ["agent", "readme"]);
+
+  // Snapshot diff. The comparison is one file in both. Only the two lines that name the files differ.
+  const diffScript = h.runScript("snapshot-diff", [sample("export-after.csv"), "--before", sample("export-before.csv"), "--ignore", "Modified"]);
+  assert.equal(diffScript.code, 0, diffScript.err);
+  const diffTool = call("compare_exports", COMPARE);
+  assert.deepEqual(linesOf(diffTool).slice(0, 2), ["File: export-after.csv", "Older file: export-before.csv"]);
+  assert.equal(linesOf(diffScript.out).slice(2).join("\n"), linesOf(diffTool).slice(2).join("\n"));
+  // The tool stops at 50 records of each kind. The script takes more, and only the script saves a file.
+  refused("compare_exports", Object.assign({ limit: 51 }, COMPARE), /limit must be 50 or less\./);
+  assert.equal(h.runScript("snapshot-diff", [sample("export-after.csv"), "--before", sample("export-before.csv"), "--ignore", "Modified", "--limit", "51"]).code, 0);
+  assert.ok(!Object.keys(tools.definitions().find((entry) => entry.name === "compare_exports").inputSchema.properties).some((key) => /out|save|write/.test(key)));
+  said("with the Modified column left out, both report 2 records added, 2 removed, 6 changed and 4 unchanged", ["snapshot-diff", "agent", "readme"]);
+  said("The tool lists at most 50 records of each kind, and a `limit` of 51 is refused, where `--limit 51` is accepted here.", ["snapshot-diff"]);
+
+  // Renewals. With the date given, the script adds one line and the rest is the tool's text.
+  const dated = h.runScript("renewal-calendar", [sample("renewals.csv"), "--today", "2027-02-15", "--notice-days", "60"]);
+  assert.equal(dated.code, 0, dated.err);
+  const renewalsTool = call("renewals", RENEWALS);
+  assert.equal(linesOf(dated.out)[1], "Today: 2027-02-15");
+  assert.doesNotMatch(renewalsTool, /^Today: /m);
+  assert.equal(linesOf(dated.out).slice(2).join("\n"), linesOf(renewalsTool).slice(1).join("\n"));
+  // With no date, the tool stops and the script falls back to the machine's date and says so.
+  refused("renewals", { file: "renewals.csv", notice_days: 60 }, /^The as_of argument is required\.$/);
+  const undated = onTheDay(2026, 12, 31, () => h.runScript("renewal-calendar", [sample("renewals.csv"), "--notice-days", "60"]));
+  assert.equal(undated.code, 0, undated.err);
+  assert.equal(linesOf(undated.out)[1], "Today: 2026-12-31 (this machine's date. Pass --today to fix it.)");
+  assert.match(undated.out, /^Rows: 20 \(14 in the window, /m);
+  assert.match(dated.out, /^Rows: 20 \(15 in the window, /m);
+  // The tool gives the same answer whatever the day, and so does the script once the date is passed.
+  assert.equal(onAnotherDay(() => call("renewals", RENEWALS)), renewalsTool);
+  assert.equal(onAnotherDay(() => h.runScript("renewal-calendar", [sample("renewals.csv"), "--today", "2027-02-15", "--notice-days", "60"])).out, dated.out);
+  said("as of 2027-02-15 with a notice period of 60 days, both count 15 renewals in the window with 624,508.50 up for renewal, and 6 inside the notice period with 231,508", ["renewal-calendar"]);
+  said('The tool requires `as_of`, and without it stops with "The as_of argument is required."', ["renewal-calendar"]);
+  said("run that way on 2026-12-31 it counts 14 renewals in the window, not 15. So always pass `--today`.", ["renewal-calendar"]);
+  said("both count 15 renewals in the window as of 2027-02-15, and the script run on 2026-12-31 with no `--today` counts 14", ["agent", "readme"]);
+  // Each of the three skills says how many places differ, and tells the agent to name the path.
+  ["sales-commission", "snapshot-diff", "renewal-calendar"].forEach((skill) => {
+    const text = h.read(`skills/${skill}/SKILL.md`);
+    assert.match(text, /They differ in three places\./, skill);
+    assert.match(text, /Say which one you used\./, skill);
+  });
+});
+
+test("the week over week comparison in the weekly review rests on numbers the sample pair really gives, and on a tool that only lists", () => {
+  const outcome = tools.call(tools.find("compare_exports"), openRoot(sampleDir), COMPARE, () => {});
+  assert.notEqual(outcome.isError, true);
+  assert.deepEqual([outcome.data.added.records, outcome.data.removed.records, outcome.data.changed.records], [2, 2, 6]);
+  assert.match(outcome.text, /^Unchanged: 4$/m);
+  // The tool's own words carry no judgment for the skill to repeat.
+  assert.doesNotMatch(outcome.text, /\b(good|bad|better|worse|improv|slip|regress|error|fix)/i);
+  // Two files with no ID in common: the tool says so, and the skill has a line for it.
+  const apart = tools.call(tools.find("compare_exports"), openRoot(sampleDir), { file: "export-after.csv", before: "leads.csv" }, () => {});
+  assert.equal(apart.isError, true);
+  assert.match(apart.text, /The older export has no column called Account ID\./);
+  // Two files that share a header and no IDs come back as all added and all removed, which the skill tells the agent to question.
+  const strangers = call("compare_exports", { file: "opportunities.csv", before: "forecast.csv" });
+  assert.match(strangers, /^Added: 18 /m);
+  assert.match(strangers, /^Removed: 22 /m);
+  assert.match(strangers, /^Unchanged: 0$/m);
+  // The same file against itself changes nothing.
+  assert.match(call("compare_exports", { file: "leads.csv", before: "leads.csv" }), /^Changed: 0 /m);
+  // The README walks through the pair with these numbers.
+  const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
+  assert.ok(tryIt.includes("Tell it that `export-before.csv` is last week's export of `export-after.csv` and it also runs the week over week comparison, with the numbers of step 14."));
+  assert.ok(tryIt.includes("It never says whether a change is good or bad."));
 });
 
 test("the two calculators give the same report as a script and as a tool, as their skills say", () => {
@@ -291,7 +475,12 @@ test("the three newest tools ask for the user's own numbers and say so when one 
     assert.match(tool.description, /It reads no file\./, name);
   });
   // Every other tool but list_files takes a file, and says its result is text from the user's file.
-  tools.definitions().filter((tool) => !h.NO_FILE_TOOLS.includes(tool.name) && tool.name !== "list_files").forEach((tool) => assert.ok(tool.inputSchema.required.includes("file"), tool.name));
+  // sales_commission is the one that takes its rows either way: as a file, or as a short list of deals.
+  tools.definitions().filter((tool) => !h.NO_FILE_TOOLS.includes(tool.name) && tool.name !== "list_files" && tool.name !== "sales_commission").forEach((tool) => assert.ok(tool.inputSchema.required.includes("file"), tool.name));
+  const commission = tools.definitions().find((tool) => tool.name === "sales_commission");
+  assert.deepEqual(commission.inputSchema.required, ["reps"]);
+  ["file", "deals"].forEach((key) => assert.match(commission.inputSchema.properties[key].description, /Give file or deals, not both\./, key));
+  assert.equal(commission.inputSchema.properties.deals.maxItems, 100);
 });
 
 test("the funnel and sales cycle tools say so when a file does not fit, as the weekly review expects", () => {
@@ -406,11 +595,11 @@ test("the tools give the same answer on another day", () => {
 
 test("the numbers in the README try-it section are the ones the samples give", () => {
   const tryIt = readme.split("## Try it in five minutes")[1].split("\n## ")[0];
-  ["list twelve data files", "2.01x coverage from pipeline that can close in time against the 4.00x needed, an expected shortfall of 309,000, and 36 new deals needed by 2027-02-19", "28 deals needed and 2,526 leads", "an overall score of 39%, the level Ad hoc, and 19 gaps", "a shortfall of $1,067,281 against a target of $6,800,000, and 3 more hires starting in Mar 2027, which is 2.64 before rounding up", "a CAC of $4,500, a gross margin payback of 11.3 months beside a simple revenue payback of 9 months, a break-even in month 13, and a headline lifetime value of $12,111, which is 2.7x CAC", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
+  ["list sixteen data files", "a total payout of $101,930 on $1,427,833.34 of bookings with marginal tiers, with two reps below the 40% threshold and paid their draw, and one rep capped at $52,000", "Expect a total payout of $111,930.", "The deals and the plan are made up.", "2 records added, 2 removed, 6 changed and 4 unchanged, with Stage changed on 3 records, and one row left out for a missing ID and one for a repeated ID", "15 renewals in the window with 624,508.50 up for renewal, 6 of them inside the notice period with 231,508, and 3 rows left out for a renewal date that is missing or cannot be read", "2.01x coverage from pipeline that can close in time against the 4.00x needed, an expected shortfall of 309,000, and 36 new deals needed by 2027-02-19", "28 deals needed and 2,526 leads", "an overall score of 39%, the level Ad hoc, and 19 gaps", "a shortfall of $1,067,281 against a target of $6,800,000, and 3 more hires starting in Mar 2027, which is 2.64 before rounding up", "a CAC of $4,500, a gross margin payback of 11.3 months beside a simple revenue payback of 9 months, a break-even in month 13, and a headline lifetime value of $12,111, which is 2.7x CAC", "46 of 48 records placed, 20 of 46 from the first stage to the last, and one rate marked too few to trust", "18 won deals measured with a median of 45.5 days, 13 lost deals with a median of 51 days, and 2 rows left out because the close date is before the created date", "Qualification, Discovery, Proposal, Negotiation, Closed Won", "18 deals, 15 open, and 8 of 15 open deals with a problem", "24 of 27 leads answered, a median of 31 minutes, and 10 of 27 within 5 minutes", "12 records and 3 duplicate groups, 2 strong and 1 to review", "155 of 200 clean cells", "12 of 30 leads with a routing problem", "8 of 15 commit and best case deals with a problem"].forEach((phrase) => assert.ok(tryIt.includes(phrase), phrase));
   const quoted = Array.from(tryIt.matchAll(/prints "([^"]+)"/g), (found) => found[1]);
   const commands = h.codeBlocks(tryIt).filter((block) => block.startsWith("node skills/"));
-  assert.equal(quoted.length, 3);
-  assert.equal(commands.length, 3);
+  assert.equal(quoted.length, 4);
+  assert.equal(commands.length, 4);
   commands.forEach((command, index) => {
     const words = command.split(" ").slice(1);
     const skill = words[0].split("/")[1];
@@ -447,7 +636,7 @@ function session(messages) {
   });
 }
 
-test("started as the plugin starts it, the server lists eighteen read-only tools and answers a call", async () => {
+test("started as the plugin starts it, the server lists twenty-two read-only tools and answers a call", async () => {
   const { code, err, replies } = await session([
     { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "plugin-test", version: "1" } } },
     { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -467,9 +656,15 @@ test("started as the plugin starts it, the server lists eighteen read-only tools
     { jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "sales_capacity", arguments: PLAN } },
     { jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "cac_payback_ltv", arguments: NUMBERS } },
     { jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "sales_capacity", arguments: { quota: 900000, attainment: 80 } } },
+    { jsonrpc: "2.0", id: 18, method: "tools/call", params: { name: "sales_commission", arguments: COMMISSION } },
+    { jsonrpc: "2.0", id: 19, method: "tools/call", params: { name: "compare_exports", arguments: COMPARE } },
+    { jsonrpc: "2.0", id: 20, method: "tools/call", params: { name: "renewals", arguments: RENEWALS } },
+    { jsonrpc: "2.0", id: 21, method: "tools/call", params: { name: "suggest_mapping", arguments: { file: "renewals.csv" } } },
+    { jsonrpc: "2.0", id: 22, method: "tools/call", params: { name: "compare_exports", arguments: Object.assign({}, COMPARE, { before: "../README.md" }) } },
+    { jsonrpc: "2.0", id: 23, method: "tools/call", params: { name: "renewals", arguments: { file: "renewals.csv" } } },
   ]);
   assert.equal(code, 0, err);
-  assert.equal(replies.length, 17);
+  assert.equal(replies.length, 23);
   const byId = Object.fromEntries(replies.map((reply) => [reply.id, reply]));
   assert.equal(byId[1].result.serverInfo.name, "gtm-mcp-server");
   assert.equal(byId[1].result.serverInfo.version, h.readJson("upstream.json").sources.server.version);
@@ -483,7 +678,7 @@ test("started as the plugin starts it, the server lists eighteen read-only tools
   assert.match(byId[3].result.content[0].text, /Duplicate groups: 3 \(2 strong, 1 to review\)/);
   assert.equal(byId[4].result.isError, true);
   assert.match(byId[4].result.content[0].text, /outside the root folder/);
-  assert.equal(byId[2].result.tools.length, 18);
+  assert.equal(byId[2].result.tools.length, 22);
   assert.match(byId[5].result.content[0].text, /Duplicate groups: 2 \(2 strong, 0 to review\)/);
   assert.match(byId[6].result.content[0].text, /Group 3\. Needs review\. 2 records, on rows 9, 12\./);
   assert.equal(byId[7].result.isError, true);
@@ -501,6 +696,14 @@ test("started as the plugin starts it, the server lists eighteen read-only tools
   assert.match(byId[16].result.content[0].text, /^Answer: CAC \$4,500\. Paid back in 11\.3 months on gross margin\./);
   assert.equal(byId[17].result.isError, true);
   assert.match(byId[17].result.content[0].text, /first_month argument is required/);
+  assert.match(byId[18].result.content[0].text, /^File: commission-deals\.csv\nAnswer: Total payout \$101,930 on \$1,427,833\.34 of bookings/);
+  assert.match(byId[19].result.content[0].text, /^Changed: 6 /m);
+  assert.match(byId[20].result.content[0].text, /^Total +15 +624,508\.50$/m);
+  assert.match(byId[21].result.content[0].text, /^Tools checked: 15 /m);
+  assert.equal(byId[22].result.isError, true);
+  assert.match(byId[22].result.content[0].text, /outside the root folder/);
+  assert.equal(byId[23].result.isError, true);
+  assert.match(byId[23].result.content[0].text, /^The as_of argument is required\.$/);
   // Diagnostics name no folder and hold no file contents.
   assert.ok(!err.includes(sampleDir));
   assert.ok(!err.includes("Copperleaf"));

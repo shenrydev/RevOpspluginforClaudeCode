@@ -16,6 +16,8 @@ const all = everyFile.filter((file) => file !== ICON);
 const serverCode = all.filter((file) => /^server\/(bin|lib)\/.*\.js$/.test(file));
 const scriptCode = all.filter((file) => /^skills\/[^/]+\/scripts\/.*\.js$/.test(file));
 const shipped = serverCode.concat(scriptCode);
+// The one program written for the plugin. It is held to every rule below that a copied script is held to, and to a list of its own.
+const DOCTOR = "skills/doctor/scripts/doctor.js";
 const TEXT = /\.(js|json|md|yml|yaml|csv|txt)$|(^|\/)(LICENSE|\.gitignore|\.gitattributes)$/;
 
 // Source with its comments removed, for checks about what the code does.
@@ -56,8 +58,11 @@ test("the only files are plain text of a few known kinds", () => {
   });
   // The only JavaScript outside the tests is the server and the skill scripts.
   assert.deepEqual(all.filter((file) => file.endsWith(".js") && !file.startsWith("test/")).sort(), shipped.slice().sort());
-  assert.equal(serverCode.length, 25);
-  assert.equal(scriptCode.length, 48);
+  assert.equal(serverCode.length, 29);
+  assert.equal(scriptCode.length, 61);
+  // Sixty of those are copies. The one that is not is the doctor.
+  assert.deepEqual(Object.entries(h.OWN_SCRIPTS).map(([skill, file]) => `skills/${skill}/scripts/${file}`), [DOCTOR]);
+  assert.ok(scriptCode.includes(DOCTOR));
 });
 
 test("the icon is the only file that is not text, and it is the picture it should be", () => {
@@ -101,7 +106,7 @@ test("the shipped code cannot reach the network, run programs, or run text as co
     /\bexec(Sync|File|FileSync)?\s*\(\s*["'`]|\bspawn(Sync)?\s*\(|\bfork\s*\(/,
     /WebAssembly|\bimport\s*\(|createRequire|process\.mainModule|module\.constructor/,
   ];
-  assert.equal(shipped.length, 73);
+  assert.equal(shipped.length, 90);
   shipped.forEach((file) => {
     const code = codeOnly(h.read(file));
     banned.forEach((pattern) => assert.doesNotMatch(code, pattern, `${file} matches ${pattern}`));
@@ -116,17 +121,43 @@ test("the shipped code loads only the file system, the path module and its own f
     loaded.forEach((name) => {
       if (name.startsWith("node:")) {
         assert.ok(["node:fs", "node:path"].includes(name), `${file} loads ${name}`);
-        assert.ok(file === "server/lib/files.js" || path.posix.basename(file) === "common.js", `${file} loads ${name}`);
+        assert.ok(file === "server/lib/files.js" || path.posix.basename(file) === "common.js" || file === DOCTOR, `${file} loads ${name}`);
         return;
       }
       assert.match(name, /^\.\.?\/[a-z./-]+\.(js|json)$/, `${file} loads ${name}`);
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), name));
       // A skill script loads from its own folder. The server loads from server/.
-      const home = file.startsWith("server/") ? "server/" : path.posix.dirname(file) + "/";
+      // The doctor has no helpers of its own. It loads from the bundled server, and the next test lists what.
+      const home = file.startsWith("server/") ? "server/" : file === DOCTOR ? "server/lib/" : path.posix.dirname(file) + "/";
       assert.ok(target.startsWith(home), `${file} loads ${name} from outside ${home}`);
       assert.ok(h.exists(target), `${file} loads ${name}, which is missing`);
     });
   });
+});
+
+test("the doctor loads two Node modules and six files of the bundled server, only reads, and starts nothing", () => {
+  const code = codeOnly(h.read(DOCTOR));
+  const loaded = Array.from(code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (found) => found[1]);
+  assert.deepEqual(loaded, ["node:fs", "node:path", "../../../server/lib/files.js", "../../../server/lib/protocol.js", "../../../server/lib/stdio.js", "../../../server/lib/common.js", "../../../server/lib/score.js", "../../../server/lib/routing.js"]);
+  assert.equal((code.match(/\brequire\b/g) || []).length, loaded.length + 1, "require is used to load those files and to tell whether it is the program that was started, and for nothing else");
+  assert.match(code, /if \(require\.main === module\)/);
+  // Its file system calls are two read calls, at four places, and nothing that writes, renames or deletes.
+  const calls = Array.from(code.matchAll(/\bfs\s*\.\s*([A-Za-z_$][\w$]*)/g), (found) => found[1]);
+  assert.deepEqual(calls, ["readdirSync", "readdirSync", "readFileSync", "readFileSync"]);
+  assert.doesNotMatch(code, /\bfs\s*\[|fs\.promises|node:fs\/promises/);
+  [/\b(write|append)File(Sync)?\b/, /\bcreateWriteStream\b/, /\b(mkdir|mkdtemp|rmdir|rm|unlink|rename|copyFile|cp|truncate|chmod|chown|utimes|symlink|link|open)(Sync)?\s*\(/, /flag\s*:\s*["'](w|a|r\+)/].forEach((pattern) => assert.doesNotMatch(code, pattern, `the doctor matches ${pattern}`));
+  // What it prints goes to the two standard streams and nowhere else, and it reads no input stream.
+  assert.deepEqual(Array.from(new Set(code.match(/\bprocess\s*\.\s*[A-Za-z_$][\w$]*/g))).sort(), ["process.argv", "process.exit", "process.exitCode", "process.stderr", "process.stdout", "process.versions"]);
+  // It is not a copy, so it is not in the list of copies, and its folder holds nothing else.
+  assert.equal(h.readJson("upstream.json").files[DOCTOR], undefined);
+  assert.deepEqual(h.filesUnder("skills/doctor"), ["skills/doctor/SKILL.md", DOCTOR]);
+  // The server it loads from is read only, so nothing it reaches can write either.
+  loaded.filter((name) => !name.startsWith("node:")).forEach((name) => assert.ok(serverCode.includes(path.posix.normalize(path.posix.join(path.posix.dirname(DOCTOR), name))), name));
+  // The oldest Node it accepts is the one the package file names.
+  assert.equal(`>=${require("../skills/doctor/scripts/doctor.js").MIN_NODE_MAJOR}`, h.readJson("package.json").engines.node);
+  assert.equal(h.readJson("server/package.json").engines.node, h.readJson("package.json").engines.node);
+  const security = h.read("SECURITY.md");
+  ["It only reads. It has no call that writes, renames or deletes a file, and it changes no setting.", "Its file system calls are two read calls, `readdirSync` and `readFileSync`.", "It loads Node's file system and path modules, and six files of the bundled server.", "It starts no other program and opens no network connection.", "so it is not in `upstream.json`"].forEach((phrase) => assert.ok(security.includes(phrase), phrase));
 });
 
 test("the server only reads: its file system calls are five read calls in one file", () => {
@@ -142,10 +173,11 @@ test("the server only reads: its file system calls are five read calls in one fi
   });
 });
 
-test("in the skill scripts only common.js touches the file system", () => {
+test("in the skill scripts only common.js touches the file system, and the doctor with its two read calls", () => {
   scriptCode.forEach((file) => {
     const calls = h.read(file).match(/\bfs\.\w+/g) || [];
-    if (path.posix.basename(file) !== "common.js") assert.deepEqual(calls, [], `${file} touches the file system`);
+    if (file === DOCTOR) assert.deepEqual(Array.from(new Set(calls)).sort(), ["fs.readFileSync", "fs.readdirSync"], `${file} does more than read`);
+    else if (path.posix.basename(file) !== "common.js") assert.deepEqual(calls, [], `${file} touches the file system`);
   });
 });
 
@@ -153,8 +185,9 @@ test("the two question files hold data only: they load nothing, touch nothing, a
   const QUESTIONS = ["server/lib/questions.js", "skills/gtm-systems-scorecard/scripts/questions.js"];
   // Beside its script and the two helpers, a scripts folder may hold one more file: the questions, or the math of a calculator.
   const MATH_FILES = Object.entries(h.MATH).map(([skill, file]) => `skills/${skill}/scripts/${file}`);
-  assert.deepEqual(scriptCode.filter((file) => !["common.js", "csv.js"].concat(Object.values(h.SCRIPTS)).includes(path.posix.basename(file))), MATH_FILES.concat([QUESTIONS[1]]).sort());
-  assert.deepEqual(Object.values(h.DATA).flat().sort(), ["capacity-plan.js", "ltv-model.js", "questions.js"]);
+  // The doctor is the one script that is not in a copied skill, so it is taken out by its full path, not by its name.
+  assert.deepEqual(scriptCode.filter((file) => file !== DOCTOR && !["common.js", "csv.js"].concat(Object.values(h.SCRIPTS)).includes(path.posix.basename(file))), MATH_FILES.concat([QUESTIONS[1]]).sort());
+  assert.deepEqual(Object.values(h.DATA).flat().sort(), ["capacity-plan.js", "commission-plan.js", "export-diff.js", "ltv-model.js", "questions.js", "renewal-calendar.js"]);
   QUESTIONS.forEach((file) => {
     const code = codeOnly(h.read(file));
     assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*[({"']|\bprocess\s*\.|\bglobalThis\b|\bfs\s*\.|=>|\bfunction\b|\bnew\s+[A-Z]/, `${file} holds more than data`);
@@ -169,8 +202,10 @@ test("the two question files hold data only: they load nothing, touch nothing, a
   shipped.filter((file) => !QUESTIONS.includes(file)).forEach((file) => assert.doesNotMatch(codeOnly(h.read(file)), /https?:\/\/[a-z0-9]/i, `${file} holds an address`));
 });
 
-test("the two math files load nothing and touch nothing, are the same bytes in the server and in the skill, and only their own script and the tool list load them", () => {
-  assert.deepEqual(h.MATH, { "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js" });
+test("the five math and logic files load nothing and touch nothing, are the same bytes in the server and in the skill, and only their own script and the server's tool list and mapping load them", () => {
+  assert.deepEqual(h.MATH, { "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js", "sales-commission": "commission-plan.js", "snapshot-diff": "export-diff.js", "renewal-calendar": "renewal-calendar.js" });
+  // In the server, the three newest are also read by the mapping tool, for the header names each one knows.
+  const MAPPED = ["commission-plan.js", "export-diff.js", "renewal-calendar.js"];
   const files = h.readJson("upstream.json").files;
   Object.entries(h.MATH).forEach(([skill, name]) => {
     const inSkill = `skills/${skill}/scripts/${name}`;
@@ -181,7 +216,7 @@ test("the two math files load nothing and touch nothing, are the same bytes in t
     assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*[({"']|\bprocess\s*\.|\bglobalThis\b|\bfs\s*\.|\bDate\.now\b|new Date\(\s*\)|Math\.random/, `${name} does more than arithmetic on what it is given`);
     assert.doesNotMatch(h.read(inSkill), /https?:\/\//, `${name} holds an address`);
     const loaders = shipped.filter((file) => new RegExp("require\\(\\s*[\"']\\./" + name.replace(".", "\\.") + "[\"']\\s*\\)").test(h.read(file)));
-    assert.deepEqual(loaders.sort(), ["server/lib/tools.js", `skills/${skill}/scripts/${h.SCRIPTS[skill]}`], name);
+    assert.deepEqual(loaders.sort(), (MAPPED.includes(name) ? ["server/lib/mapping.js"] : []).concat(["server/lib/tools.js", `skills/${skill}/scripts/${h.SCRIPTS[skill]}`]), name);
   });
 });
 
@@ -208,9 +243,16 @@ test("every copied file matches the recorded SHA-256, and nothing copied is unli
     assert.match(upstream.sources[key].version, /^\d+\.\d+\.\d+$/);
     assert.match(upstream.sources[key].repository, /^https:\/\/github\.com\/shenrydev\/[a-z-]+$/);
   });
-  const copied = all.filter((file) => /^server\//.test(file) || /^sample\//.test(file) || /^skills\/[^/]+\/(scripts|sample)\//.test(file));
+  // Every file in these folders is a copy, apart from the one program written for the plugin, which is named in full.
+  const copied = all.filter((file) => /^server\//.test(file) || /^sample\//.test(file) || /^skills\/[^/]+\/(scripts|sample)\//.test(file)).filter((file) => file !== DOCTOR);
   assert.deepEqual(Object.keys(upstream.files), copied, "the list and the folders hold the same files");
-  assert.equal(copied.length, 121);
+  assert.equal(copied.length, 150);
+  assert.equal(all.filter((file) => /^skills\/[^/]+\/(scripts|sample)\//.test(file) && !copied.includes(file)).length, 1);
+  // The engine shared with the other duplicate tools is the same file as before.
+  assert.equal(upstream.files["server/lib/match.js"], "4322a6b5946f3dcd32ba38e8a9a6a0c22cad2eec1c435d824bde3838ec3d54cd");
+  assert.deepEqual([upstream.sources.server.version, upstream.sources.server.commit], ["0.7.0", "9766d5ef0eed6f0e9409d564f7b6f3ed1c0ef126"]);
+  assert.deepEqual([upstream.sources.skills.version, upstream.sources.skills.commit], ["0.7.0", "7de559bdfb14d02facecb5b372c105509daa84e4"]);
+  assert.match(upstream.sources.sample.copied, /holds the sixteen server samples under the same names/);
   copied.forEach((file) => {
     const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));
     assert.ok(!bytes.includes(13), `${file} has a carriage return, so its hash would differ between systems`);
@@ -232,7 +274,7 @@ test("the shared helpers are the same in every skill, and the sample folder hold
 
 test("the sample data is made up: .example domains and 555-01 phone numbers", () => {
   const samples = all.filter((file) => /(^|\/)sample\//.test(file));
-  assert.equal(samples.length, 46);
+  assert.equal(samples.length, 59);
   samples.forEach((file) => {
     const text = h.read(file);
     (text.match(/@[a-z0-9.-]+/gi) || []).forEach((host) => assert.match(host, /\.example$/i, `${file}: ${host}`));
@@ -260,7 +302,7 @@ test("the documents carry no sales language, no markup and only the links they s
     assert.doesNotMatch(text, new RegExp(["hire" + " me", "book a" + " call", "schedule a" + " demo", "pricing" + " plan", "free" + " trial", "contact" + " sales", "spon" + "sor", "don" + "ate"].join("|"), "i"), file);
     assert.doesNotMatch(text, /<script|<img|<iframe|<a /i, file);
   });
-  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator)$)/;
+  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator)$)/;
   ["README.md", "SECURITY.md", "CHANGELOG.md"].forEach((file) => (h.read(file).match(/https?:\/\/[^\s)>\]`]+/g) || []).forEach((link) => assert.match(link, allowed, `${file}: ${link}`)));
 });
 
@@ -284,7 +326,10 @@ test("the README table of other tools lists every tool in the series but this on
     "Call Transcript to CRM Notes",
     "Sales Capacity Planner",
     "CAC Payback and LTV Calculator",
+    "Sales Commission Calculator",
   ]);
+  // The newest row is the last one, word for word.
+  assert.equal(rows[rows.length - 1], "| [Sales Commission Calculator](https://seankhenry.com/tools/sales-commission-calculator) | What each rep is paid on a set of closed deals under a tiered plan, with quota, tiers, a cap and a draw, and the working shown line by line. Runs in the browser. | [Source](https://github.com/shenrydev/sales-commission-calculator) |");
   // Each row has a page on the site, a plain line and a link to its source. This plugin is not in its own table.
   rows.forEach((line) => assert.match(line, /^\| \[[^\]]+\]\(https:\/\/seankhenry\.com\/tools\/[a-z-]+\) \| [^|]+ \| \[Source\]\(https:\/\/github\.com\/shenrydev\/[A-Za-z-]+\) \|$/, line));
   assert.ok(!rows.some((line) => /revops-plugin|RevOpspluginforClaudeCode/.test(line)));
