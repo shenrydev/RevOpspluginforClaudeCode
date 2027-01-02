@@ -128,29 +128,42 @@ function parse(text, options) {
   return { ok: true, headers, rows, rowNumbers: parsed.numbers.slice(1), headerRow: parsed.numbers[0], delimiter, truncated: parsed.truncated };
 }
 
-// Spreadsheet programs run a cell as a formula if it starts with one of these
-// characters. A leading apostrophe makes them treat it as plain text instead.
-// A signed number or a phone number such as "+1 555 010 0199" has nothing
-// in it that a spreadsheet could run, so it is left as it is.
+// Spreadsheet programs run a cell as a formula if it starts with one of
+// these characters: = + - @. A saved cell is quoted by the rules, but a
+// program told to split on another character, or one that does not follow
+// quotes, can still open one saved cell as several cells or several rows.
+// So a cell is looked at in parts: the text before and after every comma,
+// semicolon, tab, pipe and line break. Each part that starts, after any
+// spaces and quote marks, with one of the four characters gets an apostrophe
+// in front of it, which makes a spreadsheet program show it as text. The
+// apostrophe is part of the saved text and shows in the cell.
+//
+// One kind of cell is left as typed: a cell that is, as a whole, a plain
+// signed number such as "-40" or "-1,250.50", or a phone number such as
+// "+1 555 010 0199". After its sign such a cell holds only digits, spaces,
+// brackets, periods, hyphens and commas, so no part of it can name a
+// function, a cell or another file. The most a program could do with it is
+// arithmetic on its own digits. A signed number or a phone number inside a
+// longer cell is not left: it is a part like any other and gets the mark.
 const PLAIN_SIGNED = /^[+-]\d[\d,]*(\.\d+)?$/;
-const PLAIN_PHONE = /^\+\d[\d\s().-]*$/;
+const PLAIN_PHONE = /^\+\d[\d ().-]*$/;
+const PART_ENDS = /([,;\t|\r\n])/;
+
+function couldRun(part) {
+  const body = part.replace(/^[\s"]+/, "");
+  return /^[=+\-@]/.test(body);
+}
 
 function safeCell(value) {
   const text = value === null || value === undefined ? "" : String(value);
-  if (/^[=+\-@\t\r]/.test(text) && !PLAIN_SIGNED.test(text) && !PLAIN_PHONE.test(text)) return "'" + text;
-  // A spreadsheet program set to split on semicolons or tabs could open one
-  // cell as several. If any part after such a character would start a
-  // formula, the whole cell is marked as text. The cell is also quoted, so
-  // a program that reads CSV by the rules never splits it at all.
-  if (/[;\t]/.test(text)) {
-    const risky = text
-      .split(/[;\t]/)
-      .slice(1)
-      .map((part) => part.replace(/^\s+/, ""))
-      .some((part) => /^[=+\-@]/.test(part) && !PLAIN_SIGNED.test(part) && !PLAIN_PHONE.test(part));
-    if (risky) return "'" + text;
-  }
-  return text;
+  if (PLAIN_SIGNED.test(text) || PLAIN_PHONE.test(text)) return text;
+  // Split with the separators kept, so the parts go back together unchanged.
+  const guarded = text
+    .split(PART_ENDS)
+    .map((piece, index) => (index % 2 === 0 && couldRun(piece) ? "'" + piece : piece))
+    .join("");
+  // A cell that opens with a tab or a return is marked as text as a whole too.
+  return /^[\t\r]/.test(guarded) ? "'" + guarded : guarded;
 }
 
 // A cell is quoted when it holds a quote, a line break or any character a

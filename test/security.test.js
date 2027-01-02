@@ -170,8 +170,8 @@ test("the doctor loads two Node modules and six files of the bundled server, onl
   ["It only reads. It has no call that writes, renames or deletes a file, and it changes no setting.", "Its file system calls are two read calls, `readdirSync` and `readFileSync`.", "It loads Node's file system and path modules, and six files of the bundled server.", "It starts no other program and opens no network connection.", "so it is not in `upstream.json`"].forEach((phrase) => assert.ok(security.includes(phrase), phrase));
 });
 
-test("the server only reads: its file system calls are five read calls in one file", () => {
-  const READS = ["lstatSync", "readFileSync", "readdirSync", "realpathSync", "statSync"];
+test("the server only reads: its file system calls are six read calls in one file", () => {
+  const READS = ["lstatSync", "readFileSync", "readdirSync", "readlinkSync", "realpathSync", "statSync"];
   const writes = [/\b(write|append)File(Sync)?\b/, /\bcreateWriteStream\b/, /\b(mkdir|mkdtemp|rmdir|rm|unlink|rename|copyFile|cp|truncate|chmod|chown|utimes|symlink|link|open)(Sync)?\s*\(/, /flag\s*:\s*["'](w|a|r\+)/];
   serverCode.forEach((file) => {
     const code = codeOnly(h.read(file));
@@ -260,8 +260,8 @@ test("every copied file matches the recorded SHA-256, and nothing copied is unli
   assert.equal(all.filter((file) => /^skills\/[^/]+\/(scripts|sample)\//.test(file) && !copied.includes(file)).length, 1);
   // The engine shared with the other duplicate tools is the same file as before.
   assert.equal(upstream.files["server/lib/match.js"], "4322a6b5946f3dcd32ba38e8a9a6a0c22cad2eec1c435d824bde3838ec3d54cd");
-  assert.deepEqual([upstream.sources.server.version, upstream.sources.server.commit], ["0.7.0", "a5812194519dd2ec8c9e3241c84070c7c2630016"]);
-  assert.deepEqual([upstream.sources.skills.version, upstream.sources.skills.commit], ["0.7.0", "46ac0aa2a5e410a1c75c208f3a6747f4fd4c823a"]);
+  assert.deepEqual([upstream.sources.server.version, upstream.sources.server.commit], ["0.7.0", "6a59246e7f38e16a71bfb7942b9ef7338a1e70cc"]);
+  assert.deepEqual([upstream.sources.skills.version, upstream.sources.skills.commit], ["0.7.0", "dbc72e8964aa1c8781cbe39956f239324f00ee45"]);
   assert.match(upstream.sources.sample.copied, /holds the sixteen server samples under the same names/);
   copied.forEach((file) => {
     const bytes = fs.readFileSync(path.join(h.root, ...file.split("/")));

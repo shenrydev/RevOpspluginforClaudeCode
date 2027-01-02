@@ -25,9 +25,11 @@
 //   marginal    each band of bookings is paid at its own tier's rate.
 //   retroactive the highest tier reached pays on all bookings.
 //   threshold   below it, commission is zero, whatever the bookings are,
-//               also when they are below zero: nothing is paid and nothing
-//               is carried forward. At or above it, commission is paid on
-//               all bookings from the first unit. It is a cliff.
+//               also when they are below zero: no commission is paid and
+//               no commission below zero is carried forward. A draw and a
+//               balance brought forward are still settled. At or above it,
+//               commission is paid on all bookings from the first unit. It
+//               is a cliff.
 //   cap         commission from the tiers is cut to the cap.
 //   draw        the rep is paid the larger of commission and the draw. A
 //               recoverable top-up is added to the balance the rep owes. A
@@ -218,9 +220,14 @@ function plural(value, one, many) {
 }
 
 // Cents, hundredths of a percent and ten thousandths as plain numbers for
-// the structured result. A whole number past SAFE cannot be held exactly as
-// a plain number, so a figure that large is refused, never rounded.
-const SAFE = 9007199254740991n;
+// the structured result. A figure is given there divided by 100 or by
+// 10,000, and a plain number holds every cent only up to 2 to the power 46
+// units, about 7.03e15 cents, and every ten thousandth only up to about
+// 5.49e15. SAFE is below both, so every number given is the exact figure,
+// and it is the most that fifty reps at the top amount can add up to, so no
+// plan inside the limits is refused for its quota or its bookings. A figure
+// past SAFE is refused, never rounded.
+const SAFE = 5000000000000000n;
 
 function plain(value) {
   if (value > SAFE || value < -SAFE) throw new PlanError("A figure in the result is too large to give exactly. Check the quota, the on-target commission and the deal amounts.");
@@ -597,8 +604,8 @@ function calculate(plan, deals) {
     rep.commission = rep.earned.commission;
     rep.settled = settle(rep.commission, rep.draw, rep.drawType, rep.opening);
     rep.payout = rep.settled.payout;
-    // A commission or a payout past SAFE cents cannot be given exactly as a
-    // plain number, so the plan and the deals are refused, not rounded.
+    // A commission or a payout past SAFE cents may not be given to the cent
+    // as a plain number, so the plan and the deals are refused, not rounded.
     const figures = [rep.earned.tierTotal, rep.commission, rep.payout, rep.settled.closing].concat(rep.earned.bands.map((item) => item.commission));
     if (figures.some((value) => value > SAFE || value < -SAFE)) throw new PlanError(`The commission of ${rep.name} is too large to give exactly. It passes ${decimal(SAFE, 2, true)}. Check the quota, the on-target commission and the deal amounts.`);
   });
@@ -691,9 +698,11 @@ function report(result, limit) {
   // One row for each rep, with every rule that changed a number named.
   const changed = (rep) => {
     const earned = rep.earned;
-    // Below the threshold with bookings below zero there is nothing to pay
-    // and nothing to charge, so the line says that and names no amount.
-    if (earned.below && earned.tierTotal < 0n) return `Below the ${percent(plan.threshold)} threshold: nothing to pay and nothing carried forward`;
+    // Below the threshold with bookings below zero there is no commission
+    // to pay and none to charge, so the line says that and names no amount.
+    // It speaks of commission only: a draw and a balance brought forward
+    // are still settled and shown in the draw table.
+    if (earned.below && earned.tierTotal < 0n) return `Below the ${percent(plan.threshold)} threshold: no commission is paid and no commission below zero is carried forward`;
     if (earned.below) return `Below the ${percent(plan.threshold)} threshold: ${M(earned.tierTotal)} not paid`;
     if (earned.cut > 0n) return `Capped at ${M(earned.capAt)}: ${M(earned.cut)} taken off`;
     return "None";
@@ -736,7 +745,7 @@ function report(result, limit) {
     const bandRows = [["Rep", "Tier and band", "Bookings in the band", "Rate", "Arithmetic", "Commission"]];
     reps.slice(0, most).forEach((rep) => {
       rep.earned.bands.forEach((item) => bandRows.push([rep.name, bandLabel(item), M(item.amount), about(rateOf(rep, item.mult)), arithmetic(rep, item), M(item.commission)]));
-      if (rep.earned.below && rep.earned.tierTotal < 0n) bandRows.push([rep.name, "Below the threshold", "", "", `${share(rep.bookings, rep.quota).text} is below ${percent(plan.threshold)}, so the ${M(rep.earned.tierTotal)} from the tiers is not charged: nothing is paid and nothing is carried forward`, ""]);
+      if (rep.earned.below && rep.earned.tierTotal < 0n) bandRows.push([rep.name, "Below the threshold", "", "", `${share(rep.bookings, rep.quota).text} is below ${percent(plan.threshold)}, so the ${M(rep.earned.tierTotal)} from the tiers is not charged: no commission is paid and no commission below zero is carried forward`, ""]);
       else if (rep.earned.below) bandRows.push([rep.name, "Below the threshold", "", "", `${share(rep.bookings, rep.quota).text} is below ${percent(plan.threshold)}, so nothing is paid`, M(-rep.earned.tierTotal)]);
       if (rep.earned.cut > 0n) bandRows.push([rep.name, "Cap", "", "", `Commission is capped at ${M(rep.earned.capAt)}`, M(-rep.earned.cut)]);
     });

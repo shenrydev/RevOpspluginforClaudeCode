@@ -42,7 +42,10 @@ The rest may be left out:
   "tiers_pay"             "marginal" or "retroactive". Needed when there is
                           more than one tier. It is never assumed.
   "threshold"             a percent of quota. Below it commission is zero
-                          whatever the bookings are, including below zero.
+                          whatever the bookings are, including below zero:
+                          no commission is paid and no commission below
+                          zero is carried forward. A draw and a balance
+                          brought forward are still settled.
   "cap_amount"            a cap on each rep's commission, as an amount
   "cap_percent"           or as a percent of target commission
   "name"                  a name for the plan or the period

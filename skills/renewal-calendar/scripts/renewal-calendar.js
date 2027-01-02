@@ -23,7 +23,8 @@
 //             before the as-of day and one after the window. Each kind is
 //             counted on its own line.
 //   amounts   are added up in whole cents, read from the text and never
-//             rounded. A row with no amount, or one that cannot be read, is
+//             rounded. A total past 50,000,000,000,000 is refused, because
+//             a plain number no longer holds every cent of it. A row with no amount, or one that cannot be read, is
 //             still counted, with no amount. An amount with more than two
 //             decimal places is one that cannot be read.
 //   rows      a row is named by its row in the file. A table read from a
@@ -36,6 +37,11 @@ const DEFAULT_MONTHS = 12;
 const MAX_MONTHS = 60;
 const MAX_NOTICE_DAYS = 3650;
 const MAX_CENTS = 100000000000000;
+// The most a total can be, in cents. A total is given divided by 100, and a
+// plain number holds every cent only up to 2 to the power 46 units, about
+// 7.03e15 cents. This is below that, and far below 2 to the power 53, so
+// every sum here is exact and every total given is the exact figure.
+const MAX_TOTAL_CENTS = 5000000000000000;
 const DEFAULT_LIMIT = 10;
 const ROW_CAP = 10;
 const CELL = 40;
@@ -136,7 +142,8 @@ function readCents(value) {
   const units = (cut === -1 ? body : body.slice(0, cut)).replace(/^0+(?=\d)/, "");
   const rest = cut === -1 ? "" : body.slice(cut + 1);
   if (rest.length > 2) return null;
-  // An amount past a million million is not read, so a sum stays exact.
+  // An amount past a million million is not read. One amount is then far
+  // below MAX_TOTAL_CENTS, and the sums are checked against it as they grow.
   if (units.length > 13) return null;
   const cents = Number(units) * 100 + Number(rest.padEnd(2, "0"));
   if (cents > MAX_CENTS) return null;
@@ -224,6 +231,11 @@ function calendar(data, options) {
 
   const cell = (row, key) => (picked[key] === -1 || picked[key] >= row.length || row[picked[key]] === undefined || row[picked[key]] === null ? "" : String(row[picked[key]]).trim());
   const group = () => ({ rows: 0, cents: 0, list: [] });
+  // Adds an amount to a total, and refuses a total too large to give exactly.
+  const add = (holder, cents) => {
+    holder.cents += cents;
+    if (Math.abs(holder.cents) > MAX_TOTAL_CENTS) throw new CalendarError(`The amounts add up to more than ${commas(String(MAX_TOTAL_CENTS / 100))}, which is too large to give exactly. Check the amount column.`);
+  };
   const out = {
     asOf: iso(asOf),
     months,
@@ -274,19 +286,19 @@ function calendar(data, options) {
     const place = entry.days < 0 ? out.before : day.number > lastDay ? out.after : out.inWindow;
     entry.status = entry.days < 0 ? "Before the as-of date" : day.number > lastDay ? "After the window" : "In the window";
     place.rows++;
-    place.cents += entry.cents;
+    add(place, entry.cents);
     place.list.push(entry);
     if (place === out.inWindow) {
       const bucket = calendarMonths[(day.year - asOf.year) * 12 + day.month - asOf.month];
       entry.month = bucket.month;
       bucket.renewals++;
-      bucket.cents += entry.cents;
+      add(bucket, entry.cents);
       if (entry.amountRead === "none") out.noAmount++;
       else if (entry.amountRead === "not read") out.amountNotRead++;
     }
     if (entry.insideNotice) {
       out.notice.rows++;
-      out.notice.cents += entry.cents;
+      add(out.notice, entry.cents);
       out.notice.list.push(entry);
     }
   });

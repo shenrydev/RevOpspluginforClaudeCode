@@ -96,6 +96,13 @@ test("every tool that names rows uses the rows of the file when the file has bla
   const blank = call("explain_match", { file: "accounts.csv", row: 4 }, folder);
   assert.equal(blank.isError, true);
   assert.equal(blank.text, "row: row 4 is a blank row, so there is no record on it. Row 1 holds the column names, and the records are on rows 3 to 8.");
+  // A blank row before the first record is a blank row too, not a row that does not exist.
+  const early = call("explain_match", { file: "accounts.csv", row: 2 }, folder);
+  assert.equal(early.isError, true);
+  assert.equal(early.text, "row: row 2 is a blank row, so there is no record on it. Row 1 holds the column names, and the records are on rows 3 to 8.");
+  const names = call("explain_match", { file: "accounts.csv", row: 1 }, folder);
+  assert.equal(names.isError, true);
+  assert.doesNotMatch(names.text, /blank row/);
   const past = call("explain_match", { file: "accounts.csv", row: 9 }, folder);
   assert.equal(past.text, "row: there is no row 9. Row 1 holds the column names, and the records are on rows 3 to 8.");
 
@@ -174,7 +181,7 @@ test("sales_commission refuses a plan and deals whose commission cannot be held 
   assert.equal(outcome.isError, true);
   assert.equal(outcome.data, null);
   assert.deepEqual(outcome.logged, []);
-  assert.equal(outcome.text, "The commission of Rep is too large to give exactly. It passes 90,071,992,547,409.91. Check the quota, the on-target commission and the deal amounts.");
+  assert.equal(outcome.text, "The commission of Rep is too large to give exactly. It passes 50,000,000,000,000.00. Check the quota, the on-target commission and the deal amounts.");
   const rate = call("sales_commission", { on_target_commission: 1000000000000, reps: [{ name: "Rep", quota: 0.01 }], deals: [{ rep: "Rep", amount: 0.01 }] }, null);
   assert.equal(rate.isError, true);
   assert.match(rate.text, /too large to give exactly/);
@@ -208,4 +215,38 @@ test("the sales_commission schema says the date and the deal name are checked an
   assert.match(deal.date.description, /accepted and checked but not used in the result/);
   assert.match(deal.deal.description, /accepted and checked but not used in the result/);
   assert.match(tools.find("sales_commission").inputSchema.properties.date_column.description, /not used in the result/);
+});
+
+// ---- Fixes from the second review of 0.7.0, at the level of the tools ----
+
+test("the tools carry the second round of fixes: exact figures, totals refused, and IDs that look alike", (t) => {
+  const folder = tempRoot(t, {
+    "before.csv": "ID,Name\nA\u200b1,old\nB2,same\n",
+    "after.csv": "ID,Name\nA\u200b1,new\nA1,other\nB2,same\n",
+    "renewals.csv": "Account,Renewal Date,Amount\n" + Array.from({ length: 51 }, (_, index) => `A${index},2027-02-20,999999999999.99`).join("\n") + "\n",
+  });
+  const compared = call("compare_exports", { file: "after.csv", before: "before.csv" }, folder);
+  assert.equal(compared.isError, false, compared.text);
+  assert.match(compared.text, /^ {2}A1 {2}row 2, row 2 \(this ID holds 1 character that does not show, and another ID is shown the same as this one\)$/m);
+  assert.match(compared.text, /^ {2}A1 {2}row 3 \(another ID is shown the same as this one\) {2}other$/m);
+  assert.deepEqual([compared.data.changed.list[0].idCharactersNotShown, compared.data.changed.list[0].idShownLikeAnother, compared.data.added.list[0].idShownLikeAnother], [1, true, true]);
+  assert.doesNotMatch(compared.text + JSON.stringify(compared.data), HIDDEN);
+
+  const laid = call("renewals", { file: "renewals.csv", as_of: "2027-02-15" }, folder);
+  assert.equal(laid.isError, true);
+  assert.equal(laid.text, "The amounts add up to more than 50,000,000,000,000, which is too large to give exactly. Check the amount column.");
+
+  // The text said .76 and the structured content .77. Now the pair is refused.
+  const plan = { base_rate: 100, tiers: [{ from: 0, multiplier: 99.99 }], reps: [{ name: "A", quota: 1000 }] };
+  const inexact = call("sales_commission", Object.assign({ deals: [{ rep: "A", amount: 750000000123.51 }] }, plan), null);
+  assert.equal(inexact.isError, true);
+  assert.equal(inexact.text, "The commission of A is too large to give exactly. It passes 50,000,000,000,000.00. Check the quota, the on-target commission and the deal amounts.");
+  const exact = call("sales_commission", Object.assign({}, plan, { tiers: [{ from: 0, multiplier: 66.66 }], deals: [{ rep: "A", amount: 750000000123.51 }] }), null);
+  assert.equal(exact.isError, false, exact.text);
+  assert.match(exact.text, /Total payout \$49,995,000,008,233\.18 /);
+  assert.equal(exact.data.team.payout, 49995000008233.18);
+
+  // The description of the threshold speaks of commission only.
+  assert.doesNotMatch(read("lib/tools.js"), /nothing is carried forward/);
+  assert.match(read("lib/tools.js"), /no commission is paid and no commission below zero is carried forward, while a draw and a balance brought forward are still settled/);
 });

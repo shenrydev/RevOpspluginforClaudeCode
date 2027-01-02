@@ -155,10 +155,59 @@ test("follows a link that stays inside the root", (t) => {
   assert.equal(root.loadTable("alias.csv").rows.length, 2);
 });
 
-test("a broken link is reported as not found", (t) => {
-  const { root, rootDir, base } = sandbox(t);
-  if (!link(t, path.join(base, "gone.csv"), path.join(rootDir, "broken.csv"), "file")) return;
+test("a broken link that stays inside the root is reported as not found", (t) => {
+  const { root, rootDir } = sandbox(t);
+  if (!link(t, path.join(rootDir, "gone.csv"), path.join(rootDir, "broken.csv"), "file")) return;
   refuses(() => root.loadTable("broken.csv"), /Cannot find broken\.csv/);
+  if (!link(t, "sub/gone.csv", path.join(rootDir, "relative.csv"), "file")) return;
+  refuses(() => root.loadTable("relative.csv"), /Cannot find relative\.csv/);
+});
+
+// A link inside the root must not tell whether something outside the root
+// exists. The answer is the same for a file that is there and one that is not.
+test("a link that leads outside the root gives one answer, whether or not the file outside exists", (t) => {
+  const { root, rootDir, base } = sandbox(t);
+  const messageOf = (action) => {
+    try {
+      action();
+    } catch (error) {
+      assert.ok(error instanceof UsageError, String(error && error.stack));
+      return error.message;
+    }
+    return assert.fail("expected a refusal");
+  };
+  const same = (there, missing) => {
+    [(name) => root.loadTable(name), (name) => root.readData(name), (name) => root.readRules(name)].forEach((read) => {
+      const found = messageOf(() => read(there));
+      const absent = messageOf(() => read(missing));
+      assert.match(found, /is outside the root folder\. Only files inside the root can be read\.$/);
+      assert.equal(absent.replace(missing, there), found, `${there} and ${missing}`);
+    });
+  };
+  // Through a linked folder.
+  if (!link(t, base, path.join(rootDir, "linkdir"), "dir")) return;
+  same("linkdir/secret.csv", "linkdir/nopee.csv");
+  same("linkdir/exports-other/x.csv", "linkdir/exports-other/y.csv");
+  same("linkdir/exports-other/x.csv", "linkdir/no-such-folder/deep/y.csv");
+  assert.equal(messageOf(() => root.listFiles("linkdir/no-such-folder", 10)).replace("linkdir/no-such-folder", "linkdir/exports-other"), messageOf(() => root.listFiles("linkdir/exports-other", 10)));
+  // Through a linked file, with the file outside there and not there.
+  if (!link(t, path.join(base, "secret.csv"), path.join(rootDir, "there.csv"), "file")) return;
+  if (!link(t, path.join(base, "absent.csv"), path.join(rootDir, "never.csv"), "file")) return;
+  same("there.csv", "never.csv");
+  // Through a link that is written relative to its own folder.
+  if (!link(t, "../../absent.csv", path.join(rootDir, "sub", "rel-x.csv"), "file")) return;
+  if (!link(t, "../../secret.csv", path.join(rootDir, "sub", "rel-y.csv"), "file")) return;
+  same("sub/rel-y.csv", "sub/rel-x.csv");
+  // Through a chain of two links, the second one outside the root.
+  if (!link(t, path.join(base, "absent.csv"), path.join(base, "hop.csv"), "file")) return;
+  if (!link(t, path.join(base, "hop.csv"), path.join(rootDir, "chain.csv"), "file")) return;
+  same("there.csv", "chain.csv");
+  // A link that points at itself is inside the root and is simply not found.
+  if (!link(t, path.join(rootDir, "loop.csv"), path.join(rootDir, "loop.csv"), "file")) return;
+  refuses(() => root.loadTable("loop.csv"), /Cannot find loop\.csv/);
+  // A path with no link in it that is not there is still not found.
+  refuses(() => root.loadTable("sub/nothing.csv"), /Cannot find sub\/nothing\.csv/);
+  refuses(() => root.loadTable("no-folder/nothing.csv"), /Cannot find no-folder\/nothing\.csv/);
 });
 
 test("a root given through a link still holds its files and still shuts out the rest", (t) => {

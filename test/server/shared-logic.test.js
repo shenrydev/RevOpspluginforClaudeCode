@@ -8,9 +8,9 @@ const path = require("node:path");
 const COMMISSION_FILE = path.join(__dirname, "..", "..", "server", "lib", "commission-plan.js");
 const DIFF_FILE = path.join(__dirname, "..", "..", "server", "lib", "export-diff.js");
 const CALENDAR_FILE = path.join(__dirname, "..", "..", "server", "lib", "renewal-calendar.js");
-const COMMISSION_HASH = "c34be473d12793958284aaf051832a1f3465679a31f7ea35c0b785c149e6ced8";
-const DIFF_HASH = "019d724487cbd5852a8d78274c958e6944cd3723dd71da612a6b037328f09d53";
-const CALENDAR_HASH = "9c3dc37a1a17a2a68101eae8ad85e838f8108a6f173435cdc4053792a064c86c";
+const COMMISSION_HASH = "1e5c853c8598d6be2f3f9b3f5c5d768d51947cb59bcd026f33e3c179a2864e87";
+const DIFF_HASH = "798524bfd71ad4722f7c476b371cbbe5dccc339d80e7f07571bfa0ce639ef831";
+const CALENDAR_HASH = "f87cdcc4d532d470cca7b83bc9a43c2c8f80a5ec523536db8ec194afd17a7b2c";
 
 // ---- Everything below this line is the same in both repositories. ----
 
@@ -322,11 +322,12 @@ test("sales commission: names are one clean line, built-in names are only names,
   const euro = payOf(withPlan({ currency: "EUR" }));
   assert.equal(euro.lines[0], "Answer: Total payout \u20ac101,930 on \u20ac1,427,833.34 of bookings, about 7.14% of bookings. 5 reps, marginal tiers.");
   assert.deepEqual(euro.data.team, payOf(PLAN).data.team);
-  // The largest amounts that can be held exactly still give exact figures and plain text.
-  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 90 }] }, [1000000000000], { quota: 1000000000000 });
-  assert.equal(large.team.commission, 90000000000000);
+  // The largest amounts that can be given exactly to the cent still give exact figures and plain text.
+  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 50 }] }, [1000000000000], { quota: 1000000000000 });
+  assert.equal(large.team.commission, 50000000000000);
   assert.doesNotMatch(JSON.stringify(large), /e\+|Infinity|NaN/);
-  // Past 9,007,199,254,740,991 cents a plain number is no longer exact, so the result is refused.
+  // Past 5,000,000,000,000,000 cents a plain number may no longer hold every cent, so the result is refused.
+  assert.throws(() => one({ base_rate: 100, tiers: [{ from: 0, multiplier: 90 }] }, [1000000000000], { quota: 1000000000000 }), (error) => error instanceof commission.PlanError && /too large to give exactly/.test(error.message));
   assert.throws(() => one({ base_rate: 100, tiers: [{ from: 0, multiplier: 100 }] }, [1000000000000], { quota: 1000000000000 }), (error) => error instanceof commission.PlanError && /too large to give exactly/.test(error.message));
 });
 
@@ -600,7 +601,7 @@ test("renewal calendar: hostile cells and headers named after built-in propertie
 
 // ---- Fixes from the 0.7.0 review ----
 
-test("sales commission: below the threshold with bookings below zero, the lines say nothing is paid and nothing is carried", () => {
+test("sales commission: below the threshold with bookings below zero, the lines say no commission is paid and none below zero is carried", () => {
   const plan = commission.check({ on_target_commission: 10000, threshold: 40, reps: [{ name: "Rep", quota: 100000 }] });
   const { lines, data } = commission.report(commission.calculate(plan, commission.dealsFromRows([{ rep: "Rep", amount: -5000 }])));
   // The math is the rule of the Sales Commission Calculator and is not changed.
@@ -608,8 +609,9 @@ test("sales commission: below the threshold with bookings below zero, the lines 
   const text = lines.join("\n");
   assert.doesNotMatch(text, /-\$500 not paid/);
   assert.doesNotMatch(text, /so nothing is paid\s+\$500$/m);
-  assert.match(text, /Below the 40% threshold: nothing to pay and nothing carried forward/);
-  assert.match(text, /-5% is below 40%, so the -\$500 from the tiers is not charged: nothing is paid and nothing is carried forward$/m);
+  assert.match(text, /Below the 40% threshold: no commission is paid and no commission below zero is carried forward/);
+  assert.match(text, /-5% is below 40%, so the -\$500 from the tiers is not charged: no commission is paid and no commission below zero is carried forward$/m);
+  assert.doesNotMatch(text, /nothing to pay|nothing carried forward|nothing is carried/);
   const clawbacks = lines.find((line) => line.startsWith("Clawbacks: "));
   assert.match(clawbacks, /A rep below the threshold gets zero commission whatever the bookings are, including below zero, so that rep is paid no commission and no commission below zero is carried forward\.$/);
   // With no threshold the line is as it was, and commission below zero is carried.
@@ -652,14 +654,14 @@ test("sales commission: the date and the deal name are checked and not used, and
 
 test("sales commission: a result too large to hold exactly is refused with a plain message", () => {
   const huge = () => commission.report(commission.calculate(commission.check({ on_target_commission: 1000000000000, reps: [{ name: "Rep", quota: 0.01 }] }), commission.dealsFromRows([{ rep: "Rep", amount: 999999999999.99 }])));
-  assert.throws(huge, (error) => error instanceof commission.PlanError && /^The commission of Rep is too large to give exactly\. It passes 90,071,992,547,409\.91\. Check the quota, the on-target commission and the deal amounts\.$/.test(error.message));
+  assert.throws(huge, (error) => error instanceof commission.PlanError && /^The commission of Rep is too large to give exactly\. It passes 50,000,000,000,000\.00\. Check the quota, the on-target commission and the deal amounts\.$/.test(error.message));
   // The largest amounts that the plan limits allow at a sane rate still work.
-  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 90 }] }, [1000000000000], { quota: 1000000000000 });
-  assert.equal(large.team.commission, 90000000000000);
+  const large = one({ base_rate: 100, tiers: [{ from: 0, multiplier: 50 }] }, [1000000000000], { quota: 1000000000000 });
+  assert.equal(large.team.commission, 50000000000000);
   // A rate too large for the structured result is refused too, not rounded.
   assert.throws(() => commission.report(commission.calculate(commission.check({ on_target_commission: 1000000000000, reps: [{ name: "Rep", quota: 0.01 }] }), commission.dealsFromRows([{ rep: "Rep", amount: 0.01 }]))), (error) => error instanceof commission.PlanError && /too large to give exactly/.test(error.message));
   const safe = (value) => {
-    if (typeof value === "number") assert.ok(Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER / 100, String(value));
+    if (typeof value === "number") assert.ok(Number.isFinite(value) && Math.abs(value) <= 50000000000000, String(value));
     else if (value !== null && typeof value === "object") Object.values(value).forEach(safe);
   };
   safe(large);
@@ -788,4 +790,95 @@ test("sales commission: a rep below the threshold with bookings below zero does 
   // With no threshold, commission below zero is carried, so nothing is not paid and nothing is not charged.
   const open = commission.report(commission.calculate(commission.check({ on_target_commission: 10000, reps: [{ name: "Ben", quota: 100000 }] }), commission.dealsFromRows([{ rep: "Ben", amount: -200 }])));
   assert.deepEqual([open.data.team.notPaid, open.data.team.notCharged, open.data.team.balanceCarriedForward], [0, 0, 20]);
+});
+
+// ---- Fixes from the second review of 0.7.0 ----
+
+test("sales commission: every figure in the structured result is the figure in the text, to the cent, and a larger one is refused", () => {
+  const report = (multiplier, amount) => commission.report(commission.calculate(commission.check({ base_rate: 100, tiers: [{ from: 0, multiplier }], reps: [{ name: "A", quota: 1000 }] }), commission.dealsFromRows([{ rep: "A", amount }])));
+  // 74,992,500,012,349.76 cannot be held to the cent as a plain number, so it is refused, not given as .77.
+  assert.throws(() => report(99.99, 750000000123.51), (error) => error instanceof commission.PlanError && error.message === "The commission of A is too large to give exactly. It passes 50,000,000,000,000.00. Check the quota, the on-target commission and the deal amounts.");
+  // Up to the limit the number and the text are the same figure.
+  const textOf = (lines) => lines[0].match(/^Answer: Total payout \$([\d,.]+) on /)[1].replace(/,/g, "");
+  const asText = (number) => {
+    const text = String(number);
+    assert.doesNotMatch(text, /e/);
+    return text;
+  };
+  [[66.66, 750000000123.51], [66.66, 750000000123.49], [50, 999999999999.99], [49.9999, 999999999999.99], [33.3333, 999999999999.97], [12.3457, 987654321098.76]].forEach(([multiplier, amount]) => {
+    const { lines, data } = report(multiplier, amount);
+    const text = textOf(lines);
+    assert.equal(asText(data.team.payout), text.replace(/\.?0+$/, (zeros) => (text.includes(".") ? "" : zeros)), `${multiplier} x ${amount}`);
+    assert.equal(asText(data.reps[0].commission), asText(data.team.payout));
+    assert.equal(BigInt(Math.round(data.team.payout * 100)), BigInt(text.replace(".", "").padEnd(text.includes(".") ? 0 : text.length + 2, "0")), `${multiplier} x ${amount}`);
+  });
+  assert.equal(report(66.66, 750000000123.51).data.team.payout, 49995000008233.18);
+  assert.equal(textOf(report(66.66, 750000000123.51).lines), "49995000008233.18");
+  // Exactly at the limit is given, and one cent more is refused.
+  assert.equal(report(50, 1000000000000).data.team.payout, 50000000000000);
+  assert.throws(() => report(50.0001, 1000000000000), (error) => error instanceof commission.PlanError && /too large to give exactly\. It passes 50,000,000,000,000\.00\./.test(error.message));
+  // The most quota a plan can hold, fifty reps at the top amount, is still inside the limit.
+  const reps = Array.from({ length: 50 }, (_, index) => ({ name: "R" + index, quota: 1000000000000 }));
+  const full = commission.report(commission.calculate(commission.check({ base_rate: 1, reps }), commission.dealsFromRows(reps.map((rep) => ({ rep: rep.name, amount: 1000000000000 })))));
+  assert.equal(full.data.team.quota, 50000000000000);
+  assert.equal(full.data.team.bookings, 50000000000000);
+});
+
+test("sales commission: below the threshold with bookings below zero, a draw and a balance are still settled, and the lines speak of commission only", () => {
+  const plan = commission.check({ on_target_commission: 20000, threshold: 40, reps: [{ name: "Rep", quota: 100000, draw: 5000, draw_type: "recoverable", balance: 1000 }] });
+  const { lines, data } = commission.report(commission.calculate(plan, commission.dealsFromRows([{ rep: "Rep", amount: -5000 }])));
+  const rep = data.reps[0];
+  // The rep is paid the draw and owes it with the balance brought forward, so something is paid and something is carried.
+  assert.deepEqual([rep.bookings, rep.commissionFromTheTiers, rep.commission, rep.belowThreshold], [-5000, -1000, 0, true]);
+  assert.deepEqual([rep.topUpPaid, rep.balanceBroughtForward, rep.balanceCarriedForward, rep.payout], [5000, 1000, 6000, 5000]);
+  const text = lines.join("\n");
+  assert.doesNotMatch(text, /nothing to pay|nothing carried forward|nothing is paid and nothing is carried|nothing is carried/);
+  assert.match(text, /Below the 40% threshold: no commission is paid and no commission below zero is carried forward/);
+  assert.match(text, /-5% is below 40%, so the -\$1,000 from the tiers is not charged: no commission is paid and no commission below zero is carried forward$/m);
+  assert.match(lines.find((line) => line.startsWith("Clawbacks: ")), /so that rep is paid no commission and no commission below zero is carried forward\.$/);
+  // The draw table of the same report shows the top-up, the balance carried forward and the payout.
+  assert.ok(lines.some((line) => /^Rep +\$5,000 +Recoverable +\$1,000 +\$0 +\$5,000 +\$0 +\$0 +\$6,000 +\$5,000$/.test(line)), text);
+});
+
+test("renewal calendar: a total past what can be given exactly is refused, and the largest total that can is exact", () => {
+  const table = (count) => ({ headers: ["Account", "Renewal Date", "Amount"], rows: Array.from({ length: count }, (_, index) => ["A" + index, "2027-02-20", "999999999999.99"]) });
+  const settings = { asOf: "2027-02-15", months: 1, columns: { account: 0, renewal: 1, amount: 2 } };
+  const most = calendar.report(calendar.calendar(table(50), settings));
+  assert.equal(most.data.inTheWindow.amount, 49999999999999.5);
+  assert.ok(most.lines.some((line) => /^Total +50 +49,999,999,999,999\.50$/.test(line)), most.lines.join("\n"));
+  const refused = (made) => assert.throws(made, (error) => error instanceof calendar.CalendarError && error.message === "The amounts add up to more than 50,000,000,000,000, which is too large to give exactly. Check the amount column.");
+  refused(() => calendar.calendar(table(51), settings));
+  // The same holds for renewals outside the window and for amounts below zero.
+  refused(() => calendar.calendar(table(51), Object.assign({}, settings, { asOf: "2027-03-15" })));
+  refused(() => calendar.calendar({ headers: ["Account", "Renewal Date", "Amount"], rows: Array.from({ length: 51 }, (_, index) => ["A" + index, "2027-02-20", "-999999999999.99"]) }, settings));
+  // 9,008 rows of the top amount pass 2 to the power 53 cents, where a plain sum starts to drift.
+  refused(() => calendar.calendar(table(9008), settings));
+});
+
+test("snapshot diff: an ID with characters that do not show, and two IDs shown the same, are said to be so", () => {
+  const before = { headers: ["ID", "Name"], rows: [["A\u200b1", "old"], ["B2", "same"], ["C\u200b\u200d3", "gone"], ["D\u00094", "tab"]] };
+  const after = { headers: ["ID", "Name"], rows: [["A\u200b1", "new"], ["A1", "other"], ["B2", "same"], ["D\u00094", "tabbed"]] };
+  const { lines, data } = diff.report(diff.compare(before, after, { idBefore: 0, idAfter: 0 }));
+  const text = lines.join("\n");
+  assert.doesNotMatch(text, /\u200b|\u200d|\u0009/);
+  assert.ok(lines.includes("  A1  row 2, row 2 (this ID holds 1 character that does not show, and another ID is shown the same as this one)"), text);
+  assert.ok(lines.includes("  D 4  row 5, row 5 (this ID holds 1 character that does not show)"), text);
+  assert.ok(lines.includes("  A1  row 3 (another ID is shown the same as this one)  other"), text);
+  assert.ok(lines.includes("  C3  row 4 (this ID holds 2 characters that do not show)  gone"), text);
+  assert.deepEqual(data.changed.list.map((entry) => [entry.id, entry.idCharactersNotShown, entry.idShownLikeAnother]), [["A1", 1, true], ["D 4", 1, undefined]]);
+  assert.deepEqual(data.added.list.map((entry) => [entry.id, entry.idCharactersNotShown, entry.idShownLikeAnother]), [["A1", undefined, true]]);
+  assert.deepEqual(data.removed.list.map((entry) => [entry.id, entry.idCharactersNotShown, entry.idShownLikeAnother]), [["C3", 2, undefined]]);
+  // Two long IDs that differ past what is shown are shown the same too.
+  const long = "x".repeat(45);
+  const cut = diff.report(diff.compare({ headers: ["ID", "Name"], rows: [[long + "1", "a"]] }, { headers: ["ID", "Name"], rows: [[long + "2", "a"]] }, { idBefore: 0, idAfter: 0 }));
+  assert.equal(cut.data.added.list[0].idShownLikeAnother, true);
+  assert.equal(cut.data.removed.list[0].idShownLikeAnother, true);
+  assert.equal(cut.lines.filter((line) => / \(another ID is shown the same as this one\)/.test(line)).length, 2);
+  // An ID shown the same as an unchanged record's ID is said to be so too.
+  const quiet = diff.report(diff.compare({ headers: ["ID", "Name"], rows: [["A1", "a"]] }, { headers: ["ID", "Name"], rows: [["A1", "a"], ["A\u200b1", "b"]] }, { idBefore: 0, idAfter: 0 }));
+  assert.deepEqual([quiet.data.added.list[0].idCharactersNotShown, quiet.data.added.list[0].idShownLikeAnother], [1, true]);
+  // Plain IDs carry no such word, in the text or in the data.
+  const plain = diffOf(BEFORE, AFTER);
+  assert.doesNotMatch(plain.lines.join("\n"), /does not show|shown the same/);
+  assert.doesNotMatch(JSON.stringify(plain.data), /idCharactersNotShown|idShownLikeAnother/);
 });

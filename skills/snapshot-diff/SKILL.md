@@ -60,6 +60,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/diff.js" "${CLAUDE_SKILL_DIR}/sample/after.csv
 - "Changes by column" counts the records that changed in each column. A column that changed on every record is often a date stamp to leave out with `--ignore`.
 - Each changed record lists its cells as they were and as they are, with its row in each file. Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted.
 - A cell is shown up to 40 characters. When the two sides are shown the same, the line also says where they first differ, or that they differ only in spacing or in characters that do not show. Pass that on as it is.
+- An ID is shown up to 40 characters, cleaned. When an ID holds characters that do not show, or two different IDs are shown as the same text, the line says so in brackets after the row, as in `(this ID holds 1 character that does not show, and another ID is shown the same as this one)`. Pass that on: such records look alike and are not the same record. The structured output carries it as `idCharactersNotShown` and `idShownLikeAnother` on such a record.
 - Cells are compared as text with the spaces around them taken off. "31000" and "31,000" count as a change. Say so when a change looks like formatting only.
 - The lists are capped. The line that starts "Capped" says how many more there are. The saved file has them all.
 

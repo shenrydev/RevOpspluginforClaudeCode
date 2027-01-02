@@ -10,7 +10,9 @@
 // The rules:
 //   a record   is one row, known by the text in its ID cell, with the
 //              spaces around it taken off. IDs are compared exactly, so
-//              "a1" and "A1" are two records.
+//              "a1" and "A1" are two records. An ID is shown cleaned and
+//              cut, so an ID that holds characters that do not show, and
+//              an ID shown as the same text as another, is said to be so.
 //   added      the ID is in the newer table and not in the older one.
 //   removed    the ID is in the older table and not in the newer one.
 //   changed    the ID is in both, and at least one compared cell differs.
@@ -60,6 +62,13 @@ function show(value, max) {
     .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g, " ")
     .trim();
   return max && text.length > max ? text.slice(0, max - 1) + "\u2026" : text;
+}
+
+// How many characters of a text do not show: those that show() takes out
+// and those it turns into a space.
+function notShown(value) {
+  const found = String(value).match(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu);
+  return found === null ? 0 : found.length;
 }
 
 function commas(value) {
@@ -183,6 +192,19 @@ function compare(before, after, options) {
     if (!now.first.has(id)) removed.push({ id, row: rowOf(before, beforeIndex), index: beforeIndex });
   });
 
+  // IDs are compared exactly but shown cleaned and cut, so two different
+  // IDs can be shown as the same text. Those shown texts are kept, so the
+  // report can say so beside each such ID.
+  const shownOnce = new Map();
+  const shownAlike = new Set();
+  const note = (id) => {
+    const text = show(id, CELL);
+    if (!shownOnce.has(text)) shownOnce.set(text, id);
+    else if (shownOnce.get(text) !== id) shownAlike.add(text);
+  };
+  old.first.forEach((index, id) => note(id));
+  now.first.forEach((index, id) => note(id));
+
   // A few cells beside an added or a removed record, so a person can tell
   // which record it is: the first columns that are not the ID.
   const context = (data, idIndex, entry) => {
@@ -207,6 +229,7 @@ function compare(before, after, options) {
     removed: removed.map((entry) => context(before, settings.idBefore, entry)),
     changed,
     unchanged,
+    shownAlike,
     byColumn: compared.map((column, position) => ({ column: column.name, records: perColumn[position] })).filter((entry) => entry.records > 0).sort((a, b) => b.records - a.records),
     noId: { before: old.noId, after: now.noId },
     repeats: { before: old.repeats, after: now.repeats },
@@ -256,6 +279,25 @@ function differenceText(found) {
   if (found.onlyInSpacingOrHiddenCharacters) return `. The two differ only in spacing or in characters that do not show, first at character ${commas(found.at)}.`;
   return `. The two first differ at character ${commas(found.at)}: "${found.before}" became "${found.after}".`;
 }
+
+// What is said beside an ID that is not what it looks like: it holds
+// characters that do not show, or another ID is shown as the same text.
+// Returns { hidden, alike, text }, with text empty for a plain ID.
+function idNote(id, shownAlike) {
+  const hidden = notShown(id);
+  const alike = Boolean(shownAlike) && shownAlike.has(show(id, CELL));
+  const parts = [];
+  if (hidden > 0) parts.push(`this ID holds ${plural(hidden, "character that does not show", "characters that do not show")}`);
+  if (alike) parts.push("another ID is shown the same as this one");
+  return { hidden, alike, text: parts.length === 0 ? "" : ` (${parts.join(", and ")})` };
+}
+// The keys an entry of the structured result carries for such an ID.
+function idKeys(found) {
+  const keys = {};
+  if (found.hidden > 0) keys.idCharactersNotShown = found.hidden;
+  if (found.alike) keys.idShownLikeAnother = true;
+  return keys;
+}
 const nameList = (names) => names.slice(0, NAME_CAP).map((name) => show(name, CELL)).join(", ") + (names.length > NAME_CAP ? `, and ${commas(names.length - NAME_CAP)} more` : "");
 const rowList = (rows) => rows.slice(0, ROW_CAP).join(", ") + (rows.length > ROW_CAP ? `, and ${commas(rows.length - ROW_CAP)} more` : "");
 
@@ -295,6 +337,7 @@ function report(result, limit) {
 
   const changed = result.changed.slice(0, most).map((entry) => ({
     id: show(entry.id, CELL),
+    ...idKeys(idNote(entry.id, result.shownAlike)),
     rowBefore: entry.rowBefore,
     rowAfter: entry.rowAfter,
     cellsChanged: entry.fields.length,
@@ -310,19 +353,19 @@ function report(result, limit) {
     out("");
     out("Changed records (row in the older file, row in the newer file)");
     changed.forEach((entry, position) => {
-      out(`  ${entry.id}  row ${entry.rowBefore}, row ${entry.rowAfter}`);
+      out(`  ${entry.id}  row ${entry.rowBefore}, row ${entry.rowAfter}${idNote(result.changed[position].id, result.shownAlike).text}`);
       result.changed[position].fields.slice(0, FIELD_CAP).forEach((field, place) => out(`    ${show(field.column, CELL)}: ${written(field.before)} became ${written(field.after)}${differenceText(entry.cells[place].difference || null)}`));
       if (entry.cellsNotShown > 0) out(`    Capped: ${plural(entry.cellsNotShown, "more changed cell is", "more changed cells are")} not shown.`);
     });
   }
   if (result.changed.length > changed.length) out(`Capped: ${plural(result.changed.length - changed.length, "more changed record is", "more changed records are")} not shown.`);
 
-  const listOf = (entries) => entries.slice(0, most).map((entry) => ({ id: show(entry.id, CELL), row: entry.row, cells: entry.cells.map((cell) => show(cell, CELL)) }));
+  const listOf = (entries) => entries.slice(0, most).map((entry) => ({ id: show(entry.id, CELL), ...idKeys(idNote(entry.id, result.shownAlike)), row: entry.row, cells: entry.cells.map((cell) => show(cell, CELL)) }));
   const section = (title, entries, shown, one, many) => {
     if (shown.length > 0) {
       out("");
       out(title);
-      shown.forEach((entry) => out(`  ${entry.id}  row ${entry.row}${entry.cells.length > 0 ? `  ${entry.cells.join(" | ")}` : ""}`));
+      shown.forEach((entry, position) => out(`  ${entry.id}  row ${entry.row}${idNote(entries[position].id, result.shownAlike).text}${entry.cells.length > 0 ? `  ${entry.cells.join(" | ")}` : ""}`));
     }
     if (entries.length > shown.length) out(`Capped: ${plural(entries.length - shown.length, one, many)} not shown.`);
   };

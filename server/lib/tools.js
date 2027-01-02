@@ -694,7 +694,7 @@ const TOOLS = [
           maxItems: commission.MAX_TIERS,
           description: `The tiers, lowest first, at most ${commission.MAX_TIERS}. Default: one tier from 0 at 1 x the base rate.`,
         },
-        threshold: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "A percent of quota. Below it commission is zero whatever the bookings are, including below zero, and nothing is carried forward. At or above it, commission is paid on all bookings from the first unit. Default: none." },
+        threshold: { type: "number", minimum: 0, maximum: commission.MAX_START, description: "A percent of quota. Below it commission is zero whatever the bookings are, including below zero: no commission is paid and no commission below zero is carried forward, while a draw and a balance brought forward are still settled. At or above it, commission is paid on all bookings from the first unit. Default: none." },
         cap_amount: { type: "number", minimum: 0, maximum: commission.MAX_MONEY, description: "A cap on each rep's commission from the tiers, as an amount. Give this or cap_percent, not both. Default: none." },
         cap_percent: { type: "number", minimum: 0, maximum: commission.MAX_CAP_PERCENT, description: "A cap on each rep's commission from the tiers, as a percent of the rep's target commission. Default: none." },
         reps: {

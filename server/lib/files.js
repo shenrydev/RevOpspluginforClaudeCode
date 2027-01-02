@@ -12,6 +12,9 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_ROWS = 500000;
 const MAX_RUBRIC_BYTES = 64 * 1024;
 const MAX_PATH_LENGTH = 1024;
+// The most links followed by their text when working out where a path that
+// is not there would lead.
+const MAX_LINK_HOPS = 40;
 const DATA_EXTENSIONS = [".csv", ".tsv", ".txt"];
 const RUBRIC_EXTENSIONS = [".json"];
 const LIST_MAX_DEPTH = 8;
@@ -47,6 +50,30 @@ function openRoot(folder, limits) {
   // Serving a whole drive would make the root check meaningless.
   if (path.dirname(root) === root) throw new UsageError("The root cannot be the top of a drive. Name the folder that holds your exports.");
 
+  // Where a path that is not there would be: the real path of its deepest
+  // parent that exists, with the rest of the path after it. A link whose
+  // target is not there is followed by its text, so it counts as where it
+  // points. Nothing is opened. A chain of more than MAX_LINK_HOPS links, or
+  // a link that points at itself, is taken to be where it was first found.
+  function whereItLeads(target, hops) {
+    try {
+      return fs.realpathSync(target);
+    } catch {
+      // Not there, or a link to something that is not there.
+    }
+    const parent = path.dirname(target);
+    if (parent === target) return target;
+    const base = whereItLeads(parent, hops);
+    const here = path.join(base, path.basename(target));
+    let pointsTo = null;
+    try {
+      if (hops < MAX_LINK_HOPS && fs.lstatSync(here).isSymbolicLink()) pointsTo = fs.readlinkSync(here);
+    } catch {
+      // Not there at all.
+    }
+    return pointsTo === null ? here : whereItLeads(path.resolve(base, pointsTo), hops + 1);
+  }
+
   // Turns a path argument into the real path of something inside the root.
   // kind: "file" or "folder". extensions: the file endings allowed.
   function resolveInside(given, kind, extensions) {
@@ -63,6 +90,10 @@ function openRoot(folder, limits) {
     try {
       real = fs.realpathSync(resolved);
     } catch {
+      // It is not there. Where it would be is worked out the same way, so a
+      // link that leads outside the root gets the one answer a file outside
+      // the root gets, whether or not anything is there.
+      if (!isInside(root, whereItLeads(resolved, 0))) throw new UsageError(outside);
       throw new UsageError(`Cannot find ${shown} in the root folder.`);
     }
     if (!isInside(root, real)) throw new UsageError(outside);

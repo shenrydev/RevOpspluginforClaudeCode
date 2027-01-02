@@ -301,7 +301,9 @@ function explain(table, result, row) {
     const first = c.rowNumber(table, 0);
     const last = c.rowNumber(table, rows.length - 1);
     const where = `Row ${c.count(headerRow)} holds the column names, and the records are on rows ${c.count(first)} to ${c.count(last)}.`;
-    if (row > first && row < last) throw new c.UsageError(`row: row ${c.count(row)} is a blank row, so there is no record on it. ${where}`);
+    // Every row of the file up to the last record that holds neither the
+    // column names nor a record is a blank row, before the first record too.
+    if (Number.isInteger(row) && row >= 1 && row < last && row !== headerRow) throw new c.UsageError(`row: row ${c.count(row)} is a blank row, so there is no record on it. ${where}`);
     throw new c.UsageError(`row: there is no row ${c.count(row)}. ${where}`);
   }
   const ignored = result.ignored;

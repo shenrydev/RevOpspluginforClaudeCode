@@ -73,13 +73,13 @@ node "${CLAUDE_SKILL_DIR}/scripts/commission.js" "${CLAUDE_SKILL_DIR}/sample/dea
 
 - "From the tiers" is the commission before the threshold and the cap. "Commission" is after them. "Payout" is after the draw and the balance.
 - "Commission by tier" shows the arithmetic for each band: the bookings in the band, the base rate and the multiplier.
-- The threshold is a cliff. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit. A rep below the threshold gets zero commission whatever the bookings are, including below zero: the report says there is nothing to pay and nothing carried forward for that rep.
+- The threshold is a cliff. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit. A rep below the threshold gets zero commission whatever the bookings are, including below zero: the report says no commission is paid and no commission below zero is carried forward for that rep. That speaks of commission only. A draw and a balance brought forward are still settled, so such a rep can still have a draw top-up, a balance carried forward and a payout.
 - On the team row, "not paid" is what the threshold and the cap took off, rep by rep. A rep below the threshold with bookings below zero does not lower it. The amount from the tiers that such a rep was not charged is named beside it, as in `$8,000 not paid. -$20 below the threshold not charged`. The structured output holds the two as `team.notPaid` and `team.notCharged`, both zero or above.
 - A recoverable draw top-up is added to the balance the rep owes. A non-recoverable one is written off. Commission above the draw repays the balance brought forward before it is paid out.
-- A clawback lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance, unless the plan has a threshold and the rep is below it: then commission is zero and nothing is carried.
+- A clawback lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance, unless the plan has a threshold and the rep is below it: then commission is zero and no commission below zero is carried. A draw top-up and a balance brought forward are still carried as before.
 - An amount with more than two decimal places is left out and named, not rounded. The places are counted as written, zeros included, so `1.200` is left out too: it may be one thousand two hundred written with a dot. Ask the user what such an amount means. Do not fix it yourself.
 - Row numbers are the rows of the file as a spreadsheet program numbers them, blank rows counted.
-- A message that a commission is too large to give exactly means a quota, an on-target amount or a deal amount is almost certainly wrong. Ask the user.
+- A commission, a payout or a total past 50,000,000,000,000 is refused, because past that a number in the structured output may not hold every cent. A message that a commission is too large to give exactly means a quota, an on-target amount or a deal amount is almost certainly wrong. Ask the user.
 
 ## What to report back
 
