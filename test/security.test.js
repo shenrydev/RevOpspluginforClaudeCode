@@ -107,20 +107,27 @@ test("the shipped code cannot reach the network, run programs, or run text as co
     /WebAssembly|\bimport\s*\(|createRequire|process\.mainModule|module\.constructor/,
   ];
   assert.equal(shipped.length, 90);
+  // The doctor loads Node's hashing module on one line, to hold the bundled files to their SHA-256.
+  // That one line is taken out before the search, in the doctor and in no other file, and every ban stays.
+  const HASH_LINE = 'const crypto = require("node:crypto");';
   shipped.forEach((file) => {
-    const code = codeOnly(h.read(file));
+    let code = codeOnly(h.read(file));
+    if (file === DOCTOR) {
+      assert.equal(code.split(HASH_LINE).length, 2, "the doctor loads the hashing module once");
+      code = code.replace(HASH_LINE, "");
+    } else assert.ok(!code.includes("crypto"), `${file} names the hashing module`);
     banned.forEach((pattern) => assert.doesNotMatch(code, pattern, `${file} matches ${pattern}`));
   });
 });
 
-test("the shipped code loads only the file system, the path module and its own files", () => {
+test("the shipped code loads only the file system, the path module and its own files, and the doctor the hashing module too", () => {
   shipped.forEach((file) => {
     const code = codeOnly(h.read(file));
     const loaded = Array.from(code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (found) => found[1]);
     assert.doesNotMatch(code, /require\(\s*[^"'\s]/, `${file} loads a module by a computed name`);
     loaded.forEach((name) => {
       if (name.startsWith("node:")) {
-        assert.ok(["node:fs", "node:path"].includes(name), `${file} loads ${name}`);
+        assert.ok(["node:fs", "node:path"].concat(file === DOCTOR ? ["node:crypto"] : []).includes(name), `${file} loads ${name}`);
         assert.ok(file === "server/lib/files.js" || path.posix.basename(file) === "common.js" || file === DOCTOR, `${file} loads ${name}`);
         return;
       }
@@ -135,26 +142,36 @@ test("the shipped code loads only the file system, the path module and its own f
   });
 });
 
-test("the doctor loads two Node modules and six files of the bundled server, only reads, and starts nothing", () => {
+test("the doctor loads three Node modules and six files of the bundled server, only reads, only hashes, and starts nothing", () => {
   const code = codeOnly(h.read(DOCTOR));
   const loaded = Array.from(code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (found) => found[1]);
-  assert.deepEqual(loaded, ["node:fs", "node:path", "../../../server/lib/files.js", "../../../server/lib/protocol.js", "../../../server/lib/stdio.js", "../../../server/lib/common.js", "../../../server/lib/score.js", "../../../server/lib/routing.js"]);
+  assert.deepEqual(loaded, ["node:fs", "node:path", "node:crypto", "../../../server/lib/common.js", "../../../server/lib/files.js", "../../../server/lib/score.js", "../../../server/lib/routing.js", "../../../server/lib/stdio.js", "../../../server/lib/protocol.js"]);
   assert.equal((code.match(/\brequire\b/g) || []).length, loaded.length + 1, "require is used to load those files and to tell whether it is the program that was started, and for nothing else");
   assert.match(code, /if \(require\.main === module\)/);
-  // Its file system calls are two read calls, at four places, and nothing that writes, renames or deletes.
+  // Its file system calls are two read calls, at six places, and nothing that writes, renames or deletes.
   const calls = Array.from(code.matchAll(/\bfs\s*\.\s*([A-Za-z_$][\w$]*)/g), (found) => found[1]);
-  assert.deepEqual(calls, ["readdirSync", "readdirSync", "readFileSync", "readFileSync"]);
+  assert.deepEqual(calls, ["readdirSync", "readdirSync", "readFileSync", "readdirSync", "readFileSync", "readFileSync"]);
   assert.doesNotMatch(code, /\bfs\s*\[|fs\.promises|node:fs\/promises/);
-  // Every place the name fs appears is one of those four read calls, or the one line that loads the module.
+  // Every place the name fs appears is one of those six read calls, or the one line that loads the module.
   // So the module is never handed to another name, passed along or indexed by a built-up word.
   const FS_LINE = 'const fs = require("node:fs");';
   assert.equal(code.split(FS_LINE).length, 2, "the file system module is loaded once, into the name fs");
   const uses = code.replace(FS_LINE, "").match(/(?<![\w$])fs(?![\w$])/g) || [];
   const reads = code.match(/(?<![\w$.])fs\.(readdirSync|readFileSync)\(/g) || [];
-  assert.equal(reads.length, 4);
+  assert.equal(reads.length, 6);
   assert.equal(uses.length, reads.length, "the name fs is used for something other than fs.readdirSync( or fs.readFileSync(");
+  // The hashing module is held the same way: loaded once, into the name crypto, and used for one thing,
+  // crypto.createHash( with SHA-256, at one place. It makes no key, no random number and no cipher.
+  const HASH_LINE = 'const crypto = require("node:crypto");';
+  assert.equal(code.split(HASH_LINE).length, 2, "the hashing module is loaded once, into the name crypto");
+  const hashUses = code.replace(HASH_LINE, "").match(/(?<![\w$])crypto(?![\w$])/g) || [];
+  const hashes = code.match(/(?<![\w$.])crypto\.createHash\(/g) || [];
+  assert.equal(hashes.length, 1);
+  assert.equal(hashUses.length, hashes.length, "the name crypto is used for something other than crypto.createHash(");
+  assert.equal((code.match(/crypto\.createHash\("sha256"\)\.update\(/g) || []).length, 1);
+  assert.doesNotMatch(code, /\bcrypto\s*\[|webcrypto|subtle|randomBytes|randomUUID|createCipher|createSign|createHmac|generateKey/);
   // Nothing reaches a module, or runs text as code, by another road.
-  [/\bprocess\s*\.\s*binding\b/, /\bprocess\s*\[/, /child_process/, /\beval\b/, /\bFunction\s*\(/, /\bimport\s*\(/, /\bglobalThis\b/, /\bglobal\b/, /\bReflect\b/, /\bconstructor\b/, /\bmodule\s*\.\s*(?!exports\b)/, /\brequire\s*\.\s*(?!main\b)/, /\bmainModule\b/, /\bnode:(?!fs"|path")/].forEach((pattern) => assert.doesNotMatch(code, pattern, `the doctor matches ${pattern}`));
+  [/\bprocess\s*\.\s*binding\b/, /\bprocess\s*\[/, /child_process/, /\beval\b/, /\bFunction\s*\(/, /\bimport\s*\(/, /\bglobalThis\b/, /\bglobal\b/, /\bReflect\b/, /\bconstructor\b/, /\bmodule\s*\.\s*(?!exports\b)/, /\brequire\s*\.\s*(?!main\b)/, /\bmainModule\b/, /\bnode:(?!fs"|path"|crypto")/].forEach((pattern) => assert.doesNotMatch(code, pattern, `the doctor matches ${pattern}`));
   [/\b(write|append)File(Sync)?\b/, /\bcreateWriteStream\b/, /\b(mkdir|mkdtemp|rmdir|rm|unlink|rename|copyFile|cp|truncate|chmod|chown|utimes|symlink|link|open)(Sync)?\s*\(/, /flag\s*:\s*["'](w|a|r\+)/].forEach((pattern) => assert.doesNotMatch(code, pattern, `the doctor matches ${pattern}`));
   // What it prints goes to the two standard streams and nowhere else, and it reads no input stream.
   assert.deepEqual(Array.from(new Set(code.match(/\bprocess\s*\.\s*[A-Za-z_$][\w$]*/g))).sort(), ["process.argv", "process.exit", "process.exitCode", "process.stderr", "process.stdout", "process.versions"]);
@@ -167,7 +184,7 @@ test("the doctor loads two Node modules and six files of the bundled server, onl
   assert.equal(`>=${require("../skills/doctor/scripts/doctor.js").MIN_NODE_MAJOR}`, h.readJson("package.json").engines.node);
   assert.equal(h.readJson("server/package.json").engines.node, h.readJson("package.json").engines.node);
   const security = h.read("SECURITY.md");
-  ["It only reads. It has no call that writes, renames or deletes a file, and it changes no setting.", "Its file system calls are two read calls, `readdirSync` and `readFileSync`.", "It loads Node's file system and path modules, and six files of the bundled server.", "It starts no other program and opens no network connection.", "so it is not in `upstream.json`"].forEach((phrase) => assert.ok(security.includes(phrase), phrase));
+  ["It only reads. It has no call that writes, renames or deletes a file, and it changes no setting.", "Its file system calls are two read calls, `readdirSync` and `readFileSync`.", "It loads Node's file system, path and hashing modules, and six files of the bundled server.", "The hashing module is used for one thing, `crypto.createHash` with SHA-256", "It starts no other program and opens no network connection.", "so it is not in `upstream.json`"].forEach((phrase) => assert.ok(security.includes(phrase), phrase));
 });
 
 test("the server only reads: its file system calls are six read calls in one file", () => {

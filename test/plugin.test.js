@@ -542,9 +542,9 @@ test("SECURITY.md gives one count of the doctor's file system calls, and it is t
   const security = h.read("SECURITY.md");
   const code = h.read("skills/doctor/scripts/doctor.js");
   const calls = (code.match(/\bfs\.[A-Za-z]+/g) || []).sort();
-  assert.deepEqual(calls, ["fs.readFileSync", "fs.readFileSync", "fs.readdirSync", "fs.readdirSync"]);
-  assert.match(security, /Its file system calls are two read calls, `readdirSync` and `readFileSync`\. Each is used in two places, so a search finds four calls\./);
-  assert.match(security, /There are four calls, two of `readdirSync` and two of `readFileSync`, and each one reads\./);
-  assert.match(security, /The doctor uses two file system calls, `readdirSync` and `readFileSync`, each in two places\. Both read, and it has no call that writes\./);
-  assert.doesNotMatch(security, /There are four calls, and each one reads\.|has two file system calls, both reads/);
+  assert.deepEqual(calls, ["fs.readFileSync", "fs.readFileSync", "fs.readFileSync", "fs.readdirSync", "fs.readdirSync", "fs.readdirSync"]);
+  assert.match(security, /Its file system calls are two read calls, `readdirSync` and `readFileSync`\. Each is used in three places, so a search finds six calls\./);
+  assert.match(security, /There are six calls, three of `readdirSync` and three of `readFileSync`, and each one reads\./);
+  assert.match(security, /The doctor uses two file system calls, `readdirSync` and `readFileSync`, each in three places\. Both read, and it has no call that writes\./);
+  assert.doesNotMatch(security, /There are four calls|each in two places|Each is used in two places|has two file system calls, both reads/);
 });

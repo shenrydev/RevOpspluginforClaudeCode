@@ -38,6 +38,13 @@ function inFolder(work) {
   }
 }
 
+// Copies what the doctor holds to upstream.json into a plugin folder made for a test:
+// the list itself and every folder that holds copies.
+function copyBundle(plugin) {
+  ["server", "skills", "sample"].forEach((name) => fs.cpSync(path.join(h.root, name), path.join(plugin, name), { recursive: true }));
+  fs.copyFileSync(path.join(h.root, "upstream.json"), path.join(plugin, "upstream.json"));
+}
+
 // Every file and folder under a folder, with its size and the time it last changed.
 function snapshot(dir) {
   const seen = [];
@@ -66,7 +73,7 @@ test("on the sample folder every check passes, in plain words, and the exit code
   assert.match(checks[1], /exists, is a folder and can be read\.$/);
   assert.match(checks[2], /: 16 data files found: accounts\.csv, closed-deals\.csv, commission-deals\.csv, contacts\.csv, crm-accounts\.csv, and 11 more\.$/);
   assert.match(checks[3], /: 2 \.json files are valid JSON: 1 reads as a scoring rubric \(rubric\.json\), 1 reads as routing rules \(routing-rules\.json\)\.$/);
-  assert.match(checks[4], new RegExp(`The plugin is version ${h.readJson("package.json").version.replace(/\./g, "\\.")}\\. \\.mcp\\.json starts node on the bundled server/bin/gtm-mcp\\.js with the exports folder and nothing else\\. That start file was read, not run: it loads the server's code and calls it\\.$`));
+  assert.match(checks[4], new RegExp(`The plugin is version ${h.readJson("package.json").version.replace(/\./g, "\\.")}\\. \\.mcp\\.json starts node on the bundled server/bin/gtm-mcp\\.js with the exports folder and nothing else\\. That start file was read, not run: it loads the server's code and calls it\\. All 150 bundled files listed in upstream\\.json were read and match their SHA-256, and no other file is in the bundled folders\\.$`));
   assert.match(checks[5], new RegExp(`: The code of gtm-mcp-server ${h.readJson("upstream.json").sources.server.version.replace(/\./g, "\\.")} ran inside this process on the exports folder and listed 22 tools, every one marked read-only\\. The server was not started as a separate program\\.$`));
   // No line says the server was started: its code was run here, and its start file was read.
   assert.doesNotMatch(result.out, /\bstarted on the exports folder\b/);
@@ -87,7 +94,9 @@ test("--json gives the same result as one object, with one entry for each check"
   const result = run(sampleDir, "--json");
   assert.equal(result.code, 0);
   const data = JSON.parse(result.out);
-  assert.deepEqual(Object.keys(data), ["ok", "answer", "checks", "note"]);
+  assert.deepEqual(Object.keys(data), ["ok", "answer", "checks", "serverCodeRan", "note"]);
+  assert.equal(data.serverCodeRan, true);
+  data.checks.forEach((check) => assert.deepEqual(Object.keys(check).filter((key) => key === "ran"), [], "the mark that the server's code ran is not a key of the check"));
   assert.equal(data.ok, true);
   assert.equal(data.answer, "All 6 checks passed.");
   assert.deepEqual(data.checks.map((check) => check.name), NAMES);
@@ -245,8 +254,12 @@ test("a settings file that is missing, is not valid JSON or does not name the bu
     assert.deepEqual(failed().map((check) => check.name), ["Plugin settings files", "Bundled MCP server"]);
     assert.match(settings().detail, /^\.claude-plugin\/plugin\.json could not be read \(ENOENT\)\. \.mcp\.json could not be read \(ENOENT\)\. server\/package\.json could not be read \(ENOENT\)\.$/);
     assert.match(failed()[1].detail, /^Not checked, because the plugin's settings files could not be used\.$/);
-    // The real files, copied, pass.
+    // The settings files and the start file alone do not pass: the bundled files are held to upstream.json.
     doctor.SETTINGS_FILES.concat(["server/bin/gtm-mcp.js"]).forEach((name) => put(name, h.read(name)));
+    assert.deepEqual(failed().map((check) => check.name), ["Plugin settings files", "Bundled MCP server"]);
+    assert.equal(settings().detail, "upstream.json could not be read (ENOENT), so the bundled files cannot be checked against it.");
+    // The real files, copied, pass.
+    copyBundle(plugin);
     assert.deepEqual(failed(), []);
     // One of them cut short.
     put(".mcp.json", h.read(".mcp.json").slice(0, 40));
@@ -443,8 +456,9 @@ test("the README and the changelog describe the doctor with the words and number
 // so a test can break a file of the bundled server without touching the plugin.
 function inCopy(work) {
   return inFolder((plugin) => {
-    [".claude-plugin", "server", path.join("skills", "doctor")].forEach((name) => fs.cpSync(path.join(h.root, name), path.join(plugin, name), { recursive: true }));
-    fs.copyFileSync(path.join(h.root, ".mcp.json"), path.join(plugin, ".mcp.json"));
+    // The doctor checks every bundled file against upstream.json, so the copy holds them all.
+    [".claude-plugin", "server", "skills", "sample"].forEach((name) => fs.cpSync(path.join(h.root, name), path.join(plugin, name), { recursive: true }));
+    [".mcp.json", "upstream.json"].forEach((name) => fs.copyFileSync(path.join(h.root, name), path.join(plugin, name)));
     const copied = path.join(plugin, "skills", "doctor", "scripts", "doctor.js");
     const go = (args) => {
       const child = spawnSync(process.execPath, [copied].concat(args), { encoding: "utf8", input: "", timeout: 60000 });
@@ -504,12 +518,13 @@ test("a file of the bundled server that is broken or missing is a failed server 
       assert.equal(result.code, 1, result.err);
       assert.equal(result.err, "");
       assert.doesNotMatch(result.out, /\n\s+at |node:internal|Error:/);
-      assert.equal(result.out.split("\n")[0], "Answer: 3 of 6 checks failed: Data files, Rules and rubric files, Bundled MCP server.");
+      assert.equal(result.out.split("\n")[0], "Answer: 4 of 6 checks failed: Data files, Rules and rubric files, Plugin settings files, Bundled MCP server.");
       assert.match(result.out, /^PASS {2}1\. Node version: /m);
       assert.match(result.out, /^PASS {2}2\. Exports folder: .*sample exists, is a folder and can be read\. The server's own guard for the folder was not applied, because the bundled server's code could not be loaded\.$/m);
       assert.match(result.out, /^FAIL {2}3\. Data files: Not checked, because the bundled server's code could not be loaded\.$/m);
       assert.match(result.out, /^FAIL {2}4\. Rules and rubric files: Not checked, because the bundled server's code could not be loaded\.$/m);
-      assert.match(result.out, /^PASS {2}5\. Plugin settings files: /m);
+      // The settings check holds every bundled file to upstream.json, so it names the file too.
+      assert.match(result.out, /^FAIL {2}5\. Plugin settings files: \d of the 150 bundled files listed in upstream\.json (is|are) missing or changed: server\/lib\/(common\.js \(missing\), server\/lib\/)?score\.js \(changed\)\. /m);
       assert.match(result.out, /^FAIL {2}6\. Bundled MCP server: The bundled server's code could not be loaded, so it cannot run here\. (.*)\.$/m);
       assert.match(result.out, reason);
       assert.match(result.out, /^ {6}To fix: Check that Node is version 20 or newer, then install the plugin again from its official source\.$/m);
@@ -543,6 +558,7 @@ test("a .mcp.json that differs from the one the plugin ships fails the settings 
       fs.writeFileSync(path.join(plugin, ...name.split("/")), text);
     };
     doctor.SETTINGS_FILES.concat(["server/bin/gtm-mcp.js"]).forEach((name) => put(name, h.read(name)));
+    copyBundle(plugin);
     const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
     const gtm = (changes) => ({ mcpServers: { gtm: Object.assign({}, good.mcpServers.gtm, changes) } });
     const cases = [
@@ -680,4 +696,176 @@ test("a real folder whose name holds a dollar sign and a brace is checked, and o
     assert.match(run(path.join(dir, "gone ${x}")).out, /^FAIL {2}2\. Exports folder: Cannot find the root folder /m);
   });
   ["${user_config.exports_folder}", " ${user_config.exports_folder} ", "${user_config.other_name}"].forEach((text) => assert.match(run(text).out, /^FAIL {2}2\. Exports folder: No exports folder was given, or the setting is not filled in\.$/m, text));
+});
+
+// ---- The bundled files are checked against upstream.json ----
+
+const UPSTREAM_FILES = Object.keys(h.readJson("upstream.json").files);
+const STACK = /\n\s+at |node:internal|Error:/;
+
+test("a server file that loads but exports nothing is a failed check with the file named, never a stack trace, and --help still works", () => {
+  inCopy((plugin, go) => {
+    const lib = (name) => path.join(plugin, "server", "lib", name);
+    const real = (name) => h.read(`server/lib/${name}`);
+    const help = run("--help").out + "\n";
+    [
+      ["files.js", ""],
+      ["files.js", "module.exports = {};\n"],
+      ["files.js", "module.exports = null;\n"],
+      ["files.js", 'module.exports = { openRoot: () => null, DATA_EXTENSIONS: ".csv", RUBRIC_EXTENSIONS: [".json"], MAX_PATH_LENGTH: 1024 };\n'],
+      ["common.js", ""],
+      ["common.js", "module.exports = { UsageError: Error, show: 1, plural: () => 1 };\n"],
+      ["score.js", "module.exports = null;\n"],
+      ["score.js", ""],
+      ["stdio.js", "module.exports = null;\n"],
+      ["stdio.js", "module.exports = { serve: 7 };\n"],
+      ["protocol.js", ""],
+      ["routing.js", "module.exports = 5;\n"],
+    ].forEach(([name, text]) => {
+      const label = `${name} as ${JSON.stringify(text)}`;
+      fs.writeFileSync(lib(name), text);
+      const result = go([sampleDir]);
+      assert.equal(result.code, 1, `${label}: ${result.err}`);
+      assert.equal(result.err, "", label);
+      assert.doesNotMatch(result.out, STACK, label);
+      assert.match(result.out.split("\n")[0], /^Answer: \d of 6 checks failed: .*Plugin settings files, Bundled MCP server\.$/, label);
+      assert.match(result.out, new RegExp(`^FAIL {2}5\\. Plugin settings files: 1 of the 150 bundled files listed in upstream\\.json is missing or changed: server/lib/${name.replace(".", "\\.")} \\(changed\\)\\.`, "m"), label);
+      // The server check names the file that could not be used.
+      assert.match(result.out, new RegExp(`^FAIL {2}6\\. Bundled MCP server: The bundled server's code could not be loaded, so it cannot run here\\. server/lib/${name.replace(".", "\\.")} could not be loaded \\((it does not export [A-Za-z_]+|it exports nothing)\\)\\.$`, "m"), label);
+      assert.doesNotMatch(result.out, /Check 6 ran/, label);
+      // --help, --json and a wrong option do not depend on the server's files.
+      const asked = go(["--help"]);
+      assert.deepEqual([asked.code, asked.err, asked.out], [0, "", help], label);
+      const json = go([sampleDir, "--json"]);
+      assert.equal(json.code, 1, label);
+      assert.equal(JSON.parse(json.out).ok, false, label);
+      assert.equal(go([sampleDir, "--fix"]).code, 2, label);
+      fs.writeFileSync(lib(name), real(name));
+    });
+    assert.equal(go([sampleDir]).code, 0, "the copy passes again with the real files back");
+  });
+});
+
+test("a server file the doctor does not load itself, when empty or changed, fails the settings check by name and the server is not called working", () => {
+  inCopy((plugin, go) => {
+    const names = ["csv.js", "utm.js", "speed.js", "scorecard.js", "dedupe.js", "match.js", "health.js", "mapping.js", "reverse.js", "export-diff.js", "capacity-plan.js", "ltv-model.js", "tools.js", "validate.js"];
+    names.forEach((name) => {
+      const file = path.join(plugin, "server", "lib", name);
+      const real = fs.readFileSync(file);
+      [Buffer.alloc(0), Buffer.concat([real, Buffer.from("\n// one more line\n")])].forEach((bytes) => {
+        fs.writeFileSync(file, bytes);
+        const result = go([sampleDir]);
+        assert.equal(result.code, 1, `${name}: ${result.out}${result.err}`);
+        assert.doesNotMatch(result.out + result.err, STACK, name);
+        assert.doesNotMatch(result.out, /All 6 checks passed/, name);
+        assert.match(result.out, new RegExp(`^FAIL {2}5\\. Plugin settings files: 1 of the 150 bundled files listed in upstream\\.json is missing or changed: server/lib/${name.replace(".", "\\.")} \\(changed\\)\\. `, "m"), name);
+        assert.match(result.out, /^ {6}To fix: Install the plugin again from its official source\. This command does not change a file\.$/m, name);
+        assert.doesNotMatch(result.out, /^PASS {2}6\. /m, name);
+      });
+      fs.writeFileSync(file, real);
+    });
+    assert.equal(go([sampleDir]).code, 0);
+  });
+});
+
+test("a start file that holds the right words but cannot start the server fails the settings check", () => {
+  const entry = "server/bin/gtm-mcp.js";
+  const real = h.read(entry);
+  inCopy((plugin, go) => {
+    const put = (text) => fs.writeFileSync(path.join(plugin, ...entry.split("/")), text);
+    const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
+    [
+      real + "\n}{ this line is not JavaScript\n",
+      real.replace("#!/usr/bin/env node\n", "#!/usr/bin/env node\nprocess.exit(1);\n"),
+      `#!/usr/bin/env node\nconst words = 'require("../lib/files.js") openRoot( require("../lib/protocol.js") createHandler( require("../lib/stdio.js") serve(';\nvoid words;\nfunction main() {}\nmain();\n`,
+      real.replace("main();", "main();\n"),
+    ].forEach((text, index) => {
+      assert.notEqual(text, real);
+      put(text);
+      const check = settings();
+      assert.equal(check.ok, false, `case ${index}`);
+      assert.equal(check.detail, "1 of the 150 bundled files listed in upstream.json is missing or changed: server/bin/gtm-mcp.js (changed). The plugin's files are not the ones it shipped with, so nothing past this point was run.", `case ${index}`);
+      const result = go([sampleDir]);
+      assert.equal(result.code, 1);
+      assert.equal(result.out.split("\n")[0], "Answer: 2 of 6 checks failed: Plugin settings files, Bundled MCP server.");
+      assert.match(result.out, /^FAIL {2}6\. Bundled MCP server: Not run, because a bundled file is missing or changed\. See check 5\.$/m);
+    });
+    put(real);
+    assert.equal(settings().ok, true);
+  });
+});
+
+test("missing, changed and unlisted bundled files are named, the first few and then a count", () => {
+  assert.equal(UPSTREAM_FILES.length, 150);
+  inCopy((plugin, go) => {
+    const at = (name) => path.join(plugin, ...name.split("/"));
+    const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
+    const tail = " The plugin's files are not the ones it shipped with, so nothing past this point was run.";
+    assert.equal(settings().ok, true);
+    // A skill script and a sample are held to the list like the server's files.
+    const script = "skills/sales-commission/scripts/commission-plan.js";
+    const kept = fs.readFileSync(at(script));
+    fs.writeFileSync(at(script), Buffer.concat([kept, Buffer.from("\n")]));
+    fs.rmSync(at("sample/leads.csv"));
+    assert.equal(settings().detail, `2 of the 150 bundled files listed in upstream.json are missing or changed: sample/leads.csv (missing), ${script} (changed).${tail}`);
+    // More than five are named five and counted.
+    ["server/lib/csv.js", "server/lib/utm.js", "server/LICENSE", "skills/utm-audit/scripts/utm.js", "skills/utm-audit/sample/links.csv"].forEach((name) => fs.writeFileSync(at(name), "changed\n"));
+    assert.equal(settings().detail, `7 of the 150 bundled files listed in upstream.json are missing or changed: sample/leads.csv (missing), server/LICENSE (changed), server/lib/csv.js (changed), server/lib/utm.js (changed), ${script} (changed), and 2 more.${tail}`);
+    const printed = go([sampleDir]);
+    assert.equal(printed.code, 1);
+    assert.doesNotMatch(printed.out + printed.err, STACK);
+  });
+  inCopy((plugin) => {
+    const at = (name) => path.join(plugin, ...name.split("/"));
+    const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
+    // A file that is in a bundled folder and not in the list is reported too. The doctor's own script is the one exception.
+    fs.writeFileSync(at("server/lib/extra.js"), "// not listed\n");
+    assert.equal(settings().detail, "1 file in the bundled folders is not listed in upstream.json: server/lib/extra.js. The plugin's files are not the ones it shipped with, so nothing past this point was run.");
+    fs.mkdirSync(at("skills/utm-audit/scripts/deeper"));
+    fs.writeFileSync(at("skills/utm-audit/scripts/deeper/more.js"), "// not listed\n");
+    fs.writeFileSync(at("sample/new.csv"), "a\n1\n");
+    fs.writeFileSync(at("skills/doctor/scripts/second.js"), "// not listed\n");
+    fs.writeFileSync(at("server/lib/csv.js"), "");
+    assert.equal(settings().detail, "1 of the 150 bundled files listed in upstream.json is missing or changed: server/lib/csv.js (changed). 4 files in the bundled folders are not listed in upstream.json: sample/new.csv, server/lib/extra.js, skills/doctor/scripts/second.js, skills/utm-audit/scripts/deeper/more.js. The plugin's files are not the ones it shipped with, so nothing past this point was run.");
+  });
+  inCopy((plugin) => {
+    const at = (name) => path.join(plugin, ...name.split("/"));
+    const settings = () => doctor.examine(sampleDir, process.versions.node, plugin)[4];
+    // The list itself: gone, not JSON, or not a list of hashes.
+    const list = fs.readFileSync(at("upstream.json"), "utf8");
+    fs.rmSync(at("upstream.json"));
+    assert.equal(settings().detail, "upstream.json could not be read (ENOENT), so the bundled files cannot be checked against it.");
+    fs.writeFileSync(at("upstream.json"), list.slice(0, 200));
+    assert.equal(settings().detail, "upstream.json is not valid JSON, so the bundled files cannot be checked against it.");
+    fs.writeFileSync(at("upstream.json"), JSON.stringify({ files: {} }));
+    assert.equal(settings().detail, "upstream.json does not list the bundled files with a SHA-256 for each, so they cannot be checked against it.");
+    fs.writeFileSync(at("upstream.json"), JSON.stringify({ files: { "../outside.js": "0".repeat(64) } }));
+    assert.equal(settings().detail, "upstream.json does not list the bundled files with a SHA-256 for each, so they cannot be checked against it.");
+    fs.writeFileSync(at("upstream.json"), JSON.stringify({ files: { "server/lib/csv.js": "not a hash" } }));
+    assert.equal(settings().detail, "upstream.json does not list the bundled files with a SHA-256 for each, so they cannot be checked against it.");
+    fs.writeFileSync(at("upstream.json"), list);
+    assert.equal(settings().ok, true);
+  });
+});
+
+test("the last line says check 6 ran the server's code only when it did", () => {
+  const ran = "Check 6 ran the bundled server's code inside this process, and check 5 read the server's start file without running it. The server was not started as a separate program, so it does not show whether Claude Code has started the server in your session.";
+  const notRun = "Check 6 did not run the bundled server's code, so this run does not show that the server's code works on your exports folder. No check started the server as a separate program.";
+  const last = (...argv) => run(...argv).out.split("\n").pop();
+  assert.equal(last(sampleDir), ran);
+  // No folder, a folder that is not there, and a folder with no data file of its own that the server still opens.
+  assert.match(run().out, /^FAIL {2}6\. Bundled MCP server: Not run\./m);
+  assert.equal(last(), notRun);
+  assert.equal(last(path.join(sampleDir, "no-such-folder")), notRun);
+  assert.doesNotMatch(run().out, /Check 6 ran/);
+  assert.doesNotMatch(run(path.join(sampleDir, "no-such-folder")).out, /Check 6 ran/);
+  inFolder((dir) => {
+    // An empty folder: the server's code does run on it, so the line says so.
+    const empty = run(dir);
+    assert.match(empty.out, /^PASS {2}6\. /m);
+    assert.equal(empty.out.split("\n").pop(), ran);
+  });
+  // The JSON result says the same in one key.
+  assert.equal(JSON.parse(run(sampleDir, "--json").out).serverCodeRan, true);
+  assert.equal(JSON.parse(run("--json").out).serverCodeRan, false);
 });

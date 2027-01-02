@@ -5,23 +5,30 @@
 // It reads and never writes. It starts no other program and opens no network
 // connection. The server check runs the bundled server's own code inside this
 // process, over the same line transport the real server uses. The server's
-// start file is read as text and is never run.
+// start file is read as text and is never run. Every bundled file is read
+// and held to the SHA-256 that upstream.json lists for it.
 "use strict";
 
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
-// The files of the bundled server this program uses. Each is loaded inside a
-// try, so a file that is broken or missing, or a Node too old to read one, is
-// a failed check in plain words and not a stack trace.
+// The files of the bundled server this program uses, with what it uses from
+// each and the kind of thing that must be. Each is loaded inside a try, and
+// what it exports is looked at before it is used, so a file that is broken,
+// missing or empty, or a Node too old to read one, is a failed check in plain
+// words and not a stack trace.
 const SERVER_FILES = [
-  ["files", () => require("../../../server/lib/files.js")],
-  ["protocol", () => require("../../../server/lib/protocol.js")],
-  ["stdio", () => require("../../../server/lib/stdio.js")],
-  ["common", () => require("../../../server/lib/common.js")],
-  ["score", () => require("../../../server/lib/score.js")],
-  ["routing", () => require("../../../server/lib/routing.js")],
+  // A file comes after the files it loads, so when one is broken it is the one named.
+  ["common", () => require("../../../server/lib/common.js"), { UsageError: "function", show: "function", plural: "function" }],
+  ["files", () => require("../../../server/lib/files.js"), { openRoot: "function", DATA_EXTENSIONS: "list", RUBRIC_EXTENSIONS: "list", MAX_PATH_LENGTH: "number" }],
+  ["score", () => require("../../../server/lib/score.js"), { parseRubric: "function" }],
+  ["routing", () => require("../../../server/lib/routing.js"), { parseRules: "function" }],
+  ["stdio", () => require("../../../server/lib/stdio.js"), { serve: "function" }],
+  ["protocol", () => require("../../../server/lib/protocol.js"), { createHandler: "function" }],
 ];
+// True when a value a server file exports is the kind of thing this program uses it as.
+const isKind = (value, kind) => (kind === "list" ? Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string") : kind === "number" ? Number.isInteger(value) && value > 0 : typeof value === kind);
 
 // What is used when the server's code cannot be loaded. A test holds the
 // three values equal to the server's own.
@@ -41,12 +48,18 @@ const FALLBACK = {
 // Returns { lib, problem }: the loaded files by name, or null and what went wrong.
 function loadServer() {
   const lib = {};
-  for (const [name, load] of SERVER_FILES) {
+  for (const [name, load, uses] of SERVER_FILES) {
     try {
       lib[name] = load();
     } catch (error) {
       return { lib: null, problem: `server/lib/${name}.js could not be loaded (${FALLBACK.show(error && (error.code || error.name), 40) || "unknown error"})` };
     }
+    // A file that is empty, or was replaced, loads without an error and
+    // exports nothing of use. That counts as not loaded, with the file named.
+    const exported = lib[name];
+    if ((typeof exported !== "object" && typeof exported !== "function") || exported === null) return { lib: null, problem: `server/lib/${name}.js could not be loaded (it exports nothing)` };
+    const missing = Object.keys(uses).find((key) => !isKind(exported[key], uses[key]));
+    if (missing !== undefined) return { lib: null, problem: `server/lib/${name}.js could not be loaded (it does not export ${missing})` };
   }
   return { lib, problem: null };
 }
@@ -67,6 +80,15 @@ const PLUGIN_ROOT = path.join(__dirname, "..", "..", "..");
 // The plugin's own settings files, and the server's package file, which names its version.
 const SETTINGS_FILES = [".claude-plugin/plugin.json", ".mcp.json", "server/package.json"];
 const SERVER_ENTRY = "server/bin/gtm-mcp.js";
+// The list of every file copied into the plugin, with the SHA-256 of each.
+const BUNDLE_LIST = "upstream.json";
+// The folders that hold copies and nothing else, apart from this program.
+const BUNDLED_FOLDERS = ["sample", "server"];
+const SKILLS_FOLDER = "skills";
+const SKILL_PARTS = ["sample", "scripts"];
+const OWN_SCRIPT = "skills/doctor/scripts/doctor.js";
+// The most files looked at under the bundled folders. The plugin ships 151.
+const MAX_BUNDLED = 5000;
 // The arguments .mcp.json gives the server, and no others. Claude Code fills in the two names.
 const SERVER_ARGS = ["${CLAUDE_PLUGIN_ROOT}/" + SERVER_ENTRY, "--root", "${user_config.exports_folder}"];
 // What the start file must load from the server, and call, to start it. These
@@ -93,13 +115,15 @@ Usage:
 What it checks:
   1. Node is version ${MIN_NODE_MAJOR} or newer.
   2. The exports folder exists, is a folder and can be read.
-  3. The exports folder holds at least one data file (${DATA_EXTENSIONS.join(", ")}).
-  4. The rules and rubric files (${RUBRIC_EXTENSIONS.join(", ")}) in the exports folder are valid JSON
+  3. The exports folder holds at least one data file (${FALLBACK.DATA_EXTENSIONS.join(", ")}).
+  4. The rules and rubric files (${FALLBACK.RUBRIC_EXTENSIONS.join(", ")}) in the exports folder are valid JSON
      of at most 64 KB. At most ${MAX_JSON_FILES} are checked, and the line says so when
      there are more.
   5. The plugin's own settings files are valid JSON, .mcp.json starts node on
-     the bundled server and nothing else, and the server's start file, read
-     as text, loads the server's code and calls it.
+     the bundled server and nothing else, the server's start file, read
+     as text, loads the server's code and calls it, and every bundled file
+     of the server, the skills and the samples is the file upstream.json
+     lists, by its SHA-256, with no file added.
   6. The bundled MCP server's code runs on that folder inside this process
      and lists its tools.
 
@@ -109,8 +133,8 @@ Options:
 
 It only reads. It writes no file, changes no setting, starts no other
 program and sends nothing anywhere. Check 6 runs the bundled server's own
-code inside this process, and check 5 reads the server's start file without
-running it. The server is not started as a separate program, so this does
+code inside this process, and check 5 reads the server's start file and
+the other bundled files without running them. The server is not started as a separate program, so this does
 not show whether Claude Code has started the server in your session.
 The search for files does not look in folders more than ${MAX_DEPTH - 1} levels below the
 exports folder and stops after 20,000 files and folders. A check that
@@ -343,6 +367,73 @@ function startDifference(text) {
   return null;
 }
 
+// Every file under the folders that hold copies, as paths from the plugin's
+// folder with forward slashes. Links are not followed: a link is listed by
+// its own name, so it shows as a file that is not on the list. Returns
+// { files, capped }.
+function bundledFiles(pluginRoot) {
+  const files = [];
+  let capped = false;
+  // What a folder of the plugin holds, or nothing when it cannot be listed.
+  const entriesOf = (relative) => {
+    try {
+      return fs.readdirSync(path.join(pluginRoot, ...relative.split("/")), { withFileTypes: true });
+    } catch {
+      return [];
+    }
+  };
+  const walk = (relative) => {
+    for (const entry of entriesOf(relative)) {
+      if (files.length >= MAX_BUNDLED) {
+        capped = true;
+        return;
+      }
+      const next = `${relative}/${entry.name}`;
+      if (entry.isDirectory()) walk(next);
+      else files.push(next);
+    }
+  };
+  BUNDLED_FOLDERS.forEach((folder) => walk(folder));
+  // With no skills folder every listed skill file is reported as missing.
+  const skills = entriesOf(SKILLS_FOLDER).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  skills.forEach((skill) => SKILL_PARTS.forEach((part) => walk(`${SKILLS_FOLDER}/${skill}/${part}`)));
+  return { files: files.filter((file) => file !== OWN_SCRIPT).sort(), capped };
+}
+
+// Holds every bundled file to the SHA-256 that upstream.json lists for it,
+// and looks for a file in a bundled folder that is not on the list. Each file
+// is read, never run. A file checked out with Windows line ends is hashed
+// with them taken off, as the list says. Returns { listed, problem }: problem
+// is null when every file is the listed one and none was added.
+function bundleDifference(pluginRoot) {
+  const cannot = "so the bundled files cannot be checked against it.";
+  const list = readSetting(pluginRoot, BUNDLE_LIST);
+  if (list.problem) return { listed: 0, problem: `${list.problem}, ${cannot}` };
+  const wanted = isObject(list.data.files) ? Object.keys(list.data.files) : [];
+  const usable = wanted.length > 0 && wanted.every((file) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/.test(file) && typeof list.data.files[file] === "string" && /^[0-9a-f]{64}$/.test(list.data.files[file]));
+  if (!usable) return { listed: 0, problem: `${BUNDLE_LIST} does not list the bundled files with a SHA-256 for each, so they cannot be checked against it.` };
+  const wrong = [];
+  wanted.sort().forEach((file) => {
+    let bytes;
+    try {
+      bytes = fs.readFileSync(path.join(pluginRoot, ...file.split("/")));
+    } catch {
+      wrong.push(`${file} (missing)`);
+      return;
+    }
+    const found = crypto.createHash("sha256").update(bytes.toString("latin1").replace(/\r\n/g, "\n"), "latin1").digest("hex");
+    if (found !== list.data.files[file]) wrong.push(`${file} (changed)`);
+  });
+  const there = bundledFiles(pluginRoot);
+  const extra = there.files.filter((file) => !has(list.data.files, file));
+  const parts = [];
+  if (wrong.length > 0) parts.push(`${wrong.length} of the ${wanted.length} bundled files listed in ${BUNDLE_LIST} ${wrong.length === 1 ? "is" : "are"} missing or changed: ${named(wrong)}.`);
+  if (extra.length > 0) parts.push(`${plural(extra.length, "file in the bundled folders is", "files in the bundled folders are")} not listed in ${BUNDLE_LIST}: ${named(extra)}.`);
+  if (there.capped) parts.push(`The bundled folders hold more than ${MAX_BUNDLED} files, and the rest were not looked at.`);
+  if (parts.length === 0) return { listed: wanted.length, problem: null };
+  return { listed: wanted.length, problem: `${parts.join(" ")} The plugin's files are not the ones it shipped with, so nothing past this point was run.` };
+}
+
 // The plugin's own settings files parse, name the bundled server and its one setting.
 // pluginRoot: the plugin's folder. Tests give another one to try broken files.
 function checkSettings(pluginRoot) {
@@ -364,8 +455,13 @@ function checkSettings(pluginRoot) {
   }
   const unfit = startDifference(start);
   if (unfit !== null) return { check: fail(name, `The bundled ${SERVER_ENTRY} ${unfit}, so the server cannot start.`, fix), server: null };
+  // The words of the start file can be right in a file that cannot start, and
+  // a file of the server this program never loads can be empty. So every
+  // bundled file is held to the list the plugin ships.
+  const bundle = bundleDifference(pluginRoot);
+  if (bundle.problem !== null) return { check: fail(name, bundle.problem, fix), server: null, bundle: false };
   return {
-    check: pass(name, `${SETTINGS_FILES.join(", ")} are valid JSON. The plugin is version ${show(manifest.version, 20)}. .mcp.json starts node on the bundled ${SERVER_ENTRY} with the exports folder and nothing else. That start file was read, not run: it loads the server's code and calls it.`),
+    check: pass(name, `${SETTINGS_FILES.join(", ")} are valid JSON. The plugin is version ${show(manifest.version, 20)}. .mcp.json starts node on the bundled ${SERVER_ENTRY} with the exports folder and nothing else. That start file was read, not run: it loads the server's code and calls it. All ${bundle.listed} bundled files listed in ${BUNDLE_LIST} were read and match their SHA-256, and no other file is in the bundled folders.`),
     server: { name: server.name, version: server.version },
   };
 }
@@ -374,9 +470,10 @@ function checkSettings(pluginRoot) {
 // process, and talks to it over the server's own line transport, with the
 // three messages an MCP client opens with. Nothing leaves this process, and
 // the server is not started as a program of its own.
-function checkServer(root, server) {
+function checkServer(root, server, bundle) {
   const name = "Bundled MCP server";
   if (!LOADED) return fail(name, `The bundled server's code could not be loaded, so it cannot run here. ${SERVER.problem}.`, `Check that Node is version ${MIN_NODE_MAJOR} or newer, then install the plugin again from its official source.`);
+  if (server === null && bundle === false) return fail(name, "Not run, because a bundled file is missing or changed. See check 5.", REINSTALL);
   if (server === null) return fail(name, "Not checked, because the plugin's settings files could not be used.", "Fix the settings files first.");
   if (root === null) return fail(name, "Not run. The server's code needs the exports folder, and it could not be opened.", "Fix the exports folder first. The server does not start without it.");
   const { createHandler } = SERVER.lib.protocol;
@@ -412,16 +509,22 @@ function checkServer(root, server) {
   const writers = tools.filter((tool) => !tool.annotations || tool.annotations.readOnlyHint !== true);
   if (writers.length > 0) return fail(name, `${plural(writers.length, "tool is", "tools are")} not marked read-only: ${named(writers.map((tool) => tool.name))}.`, REINSTALL);
   return Object.assign(
-    pass(name, `The code of ${show(hello.result.serverInfo.name, 60)} ${show(hello.result.serverInfo.version, 20)} ran inside this process on the exports folder and listed ${plural(tools.length, "tool", "tools")}, every one marked read-only. The server was not started as a separate program.`),
+    ranHere(pass(name, `The code of ${show(hello.result.serverInfo.name, 60)} ${show(hello.result.serverInfo.version, 20)} ran inside this process on the exports folder and listed ${plural(tools.length, "tool", "tools")}, every one marked read-only. The server was not started as a separate program.`)),
     { tools: tools.map((tool) => String(tool.name)) }
   );
+}
+
+// Marks the server check as one that ran the server's code. The mark is not
+// listed with the check's own keys, so the JSON result does not carry it.
+function ranHere(check) {
+  return Object.defineProperty(check, "ran", { value: true, enumerable: false });
 }
 
 // Runs every check. Returns the checks in the order they are printed.
 function examine(folder, nodeVersion, pluginRoot) {
   const opened = checkFolder(folder);
   const settings = checkSettings(pluginRoot === undefined ? PLUGIN_ROOT : pluginRoot);
-  return [checkNode(nodeVersion), opened.check, checkDataFiles(opened.root), checkRules(opened.root), settings.check, checkServer(opened.root, settings.server)];
+  return [checkNode(nodeVersion), opened.check, checkDataFiles(opened.root), checkRules(opened.root), settings.check, checkServer(opened.root, settings.server, settings.bundle)];
 }
 
 // argv: the arguments after the script name. io: { out(line), err(line) }.
@@ -446,9 +549,11 @@ function run(argv, io) {
     return 2;
   }
   const failed = checks.filter((check) => !check.ok);
+  // Whether the last check ran the server's code, which it does only when it passed.
+  const serverCodeRan = checks[checks.length - 1].ran === true;
   const answer = failed.length === 0 ? `All ${checks.length} checks passed.` : `${failed.length} of ${checks.length} checks failed: ${failed.map((check) => check.name).join(", ")}.`;
   if (options.json) {
-    io.out(JSON.stringify({ ok: failed.length === 0, answer, checks, note: "This command only read. It wrote no file, changed no setting, started no other program and sent nothing anywhere." }, null, 2));
+    io.out(JSON.stringify({ ok: failed.length === 0, answer, checks, serverCodeRan, note: "This command only read. It wrote no file, changed no setting, started no other program and sent nothing anywhere." }, null, 2));
     return failed.length === 0 ? 0 : 1;
   }
   io.out(`Answer: ${answer}`);
@@ -459,7 +564,8 @@ function run(argv, io) {
   });
   io.out("");
   io.out("This command only read. It wrote no file, changed no setting, started no other program and sent nothing anywhere.");
-  io.out("Check 6 ran the bundled server's code inside this process, and check 5 read the server's start file without running it. The server was not started as a separate program, so it does not show whether Claude Code has started the server in your session.");
+  if (serverCodeRan) io.out("Check 6 ran the bundled server's code inside this process, and check 5 read the server's start file without running it. The server was not started as a separate program, so it does not show whether Claude Code has started the server in your session.");
+  else io.out("Check 6 did not run the bundled server's code, so this run does not show that the server's code works on your exports folder. No check started the server as a separate program.");
   return failed.length === 0 ? 0 : 1;
 }
 

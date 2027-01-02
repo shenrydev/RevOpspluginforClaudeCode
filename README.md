@@ -53,7 +53,7 @@ Run `/revops:doctor`. It reports pass or fail, in plain words, for six things:
 2. The exports folder exists, is a folder and can be read.
 3. The exports folder holds at least one data file (.csv, .tsv or .txt).
 4. The rules and rubric files (.json) in the exports folder are valid JSON of at most 64 KB. At most 200 are checked, and the line says so when there are more.
-5. The plugin's own settings files are valid JSON, `.mcp.json` starts Node on the bundled server with the exports folder and nothing else, and the server's start file, read as text, loads the server's code and calls it.
+5. The plugin's own settings files are valid JSON, `.mcp.json` starts Node on the bundled server with the exports folder and nothing else, the server's start file, read as text, loads the server's code and calls it, and every bundled file of the server, the skills and the samples is the file `upstream.json` lists, by its SHA-256, with no file added.
 6. The bundled MCP server's code runs on that folder inside the doctor's process and lists its tools, every one marked read-only.
 
 It only reads. It writes no file, changes no setting, uses no network and starts no other program. The same check runs from a shell, in the repository folder:
@@ -70,7 +70,9 @@ Check 6 runs the bundled server's own code inside the doctor's process, over the
 
 Check 5 also fails when `.mcp.json` is not exactly the entry the plugin ships: one server named `gtm`, the command `node`, the three arguments, and no `env` or other setting. The line names what differs.
 
-The search for files does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders. When check 3 or check 4 reached a limit, its line says so, and what it did not look at is not called valid. If a file of the bundled server is broken or missing, check 6 fails in plain words, checks 3 and 4 are reported as not checked, and the Node check is still reported.
+Check 5 reads all 150 bundled files and compares the SHA-256 of each with the one in `upstream.json`, using Node's built-in hashing. A file that is missing or changed fails the check and is named, the first five and then a count, as in "1 of the 150 bundled files listed in upstream.json is missing or changed: server/lib/csv.js (changed)." A file in a bundled folder that is not on the list is named too. Check 6 is then not run. On the sample folder the line ends "All 150 bundled files listed in upstream.json were read and match their SHA-256, and no other file is in the bundled folders."
+
+The search for files does not look in folders more than 7 levels below the exports folder and stops after 20,000 files and folders. When check 3 or check 4 reached a limit, its line says so, and what it did not look at is not called valid. If a file of the bundled server that the doctor loads is broken, missing or empty, check 6 fails in plain words and names it, check 5 names it as missing or changed, checks 3 and 4 are reported as not checked, and the Node check is still reported. The last line of the report says that check 6 ran the server's code only when it did.
 
 ## Skills
 
