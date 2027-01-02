@@ -329,7 +329,7 @@ test("the documents carry no sales language, no markup and only the links they s
     assert.doesNotMatch(text, new RegExp(["hire" + " me", "book a" + " call", "schedule a" + " demo", "pricing" + " plan", "free" + " trial", "contact" + " sales", "spon" + "sor", "don" + "ate"].join("|"), "i"), file);
     assert.doesNotMatch(text, /<script|<img|<iframe|<a /i, file);
   });
-  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator)$)/;
+  const allowed = /^https:\/\/(github\.com\/shenrydev\/(RevOpspluginforClaudeCode|gtm-agent-skills|gtmmcpserver|dedupe-cli|GTMMCPserver|Dedupe-CLI|speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator|discount-impact-calculator|outbound-math-calculator)$|seankhenry\.com\/tools\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator|discount-impact-calculator|outbound-math-calculator)$)/;
   ["README.md", "SECURITY.md", "CHANGELOG.md"].forEach((file) => (h.read(file).match(/https?:\/\/[^\s)>\]`]+/g) || []).forEach((link) => assert.match(link, allowed, `${file}: ${link}`)));
 });
 
@@ -354,9 +354,13 @@ test("the README table of other tools lists every tool in the series but this on
     "Sales Capacity Planner",
     "CAC Payback and LTV Calculator",
     "Sales Commission Calculator",
+    "Discount Impact Calculator",
+    "Outbound Math Calculator",
   ]);
-  // The newest row is the last one, word for word.
-  assert.equal(rows[rows.length - 1], "| [Sales Commission Calculator](https://seankhenry.com/tools/sales-commission-calculator) | What each rep is paid on a set of closed deals under a tiered plan, with quota, tiers, a cap and a draw, and the working shown line by line. Runs in the browser. | [Source](https://github.com/shenrydev/sales-commission-calculator) |");
+  // The three newest rows are the last ones, word for word.
+  assert.equal(rows[rows.length - 3], "| [Sales Commission Calculator](https://seankhenry.com/tools/sales-commission-calculator) | What each rep is paid on a set of closed deals under a tiered plan, with quota, tiers, a cap and a draw, and the working shown line by line. Runs in the browser. | [Source](https://github.com/shenrydev/sales-commission-calculator) |");
+  assert.equal(rows[rows.length - 2], "| [Discount Impact Calculator](https://seankhenry.com/tools/discount-impact-calculator) | What a discount does to margin per deal and how many more deals it takes to make the same total margin, with the working shown line by line. Runs in the browser. | [Source](https://github.com/shenrydev/discount-impact-calculator) |");
+  assert.equal(rows[rows.length - 1], "| [Outbound Math Calculator](https://seankhenry.com/tools/outbound-math-calculator) | How many accounts, contacts, replies and touches it takes to hold the meetings you need, from your own rates, with a check against the team's time. Runs in the browser. | [Source](https://github.com/shenrydev/outbound-math-calculator) |");
   // Each row has a page on the site, a plain line and a link to its source. This plugin is not in its own table.
   rows.forEach((line) => assert.match(line, /^\| \[[^\]]+\]\(https:\/\/seankhenry\.com\/tools\/[a-z-]+\) \| [^|]+ \| \[Source\]\(https:\/\/github\.com\/shenrydev\/[A-Za-z-]+\) \|$/, line));
   assert.ok(!rows.some((line) => /revops-plugin|RevOpspluginforClaudeCode/.test(line)));
